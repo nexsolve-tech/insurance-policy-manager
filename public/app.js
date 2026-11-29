@@ -1,5 +1,6 @@
 /**
- * AutoSure Vehicle Insurance Management Platform - Client Application
+ * AutoSure Vehicle Insurance Management Platform - Client Application (v2.1)
+ * Enhanced with Robust Type Normalization, Searchable Dropdown, and Real-time Sheet Updates
  */
 
 // Application State
@@ -12,8 +13,36 @@ const state = {
   companyFilter: 'ALL',
   searchTerm: '',
   dateRange: { start: '', end: '' },
-  parsedUploads: []
+  parsedUploads: [],
+  availableCompanies: []
 };
+
+// -----------------------------------------------------------------------------
+// DATA NORMALIZATION (PREVENTS TYPEERRORS WITH NUMBER/STRING MIXES)
+// -----------------------------------------------------------------------------
+function normalizePolicy(p) {
+  if (!p) return {};
+  return {
+    Policy_ID: String(p.Policy_ID !== undefined && p.Policy_ID !== null ? p.Policy_ID : '').trim(),
+    Customer_Name: String(p.Customer_Name !== undefined && p.Customer_Name !== null ? p.Customer_Name : '').trim(),
+    Mobile_Number: String(p.Mobile_Number !== undefined && p.Mobile_Number !== null ? p.Mobile_Number : '').trim(),
+    Vehicle_Number: String(p.Vehicle_Number !== undefined && p.Vehicle_Number !== null ? p.Vehicle_Number : '').trim(),
+    Vehicle: String(p.Vehicle !== undefined && p.Vehicle !== null ? p.Vehicle : '').trim(),
+    Policy_Number: String(p.Policy_Number !== undefined && p.Policy_Number !== null ? p.Policy_Number : '').trim(),
+    Chassis_Number: String(p.Chassis_Number !== undefined && p.Chassis_Number !== null ? p.Chassis_Number : '').trim(),
+    Engine_Number: String(p.Engine_Number !== undefined && p.Engine_Number !== null ? p.Engine_Number : '').trim(),
+    HP_Bank: String(p.HP_Bank !== undefined && p.HP_Bank !== null ? p.HP_Bank : 'None').trim() || 'None',
+    Insurance_Type: String(p.Insurance_Type !== undefined && p.Insurance_Type !== null ? p.Insurance_Type : '').trim(),
+    Insurance_Company: String(p.Insurance_Company !== undefined && p.Insurance_Company !== null ? p.Insurance_Company : '').trim(),
+    Policy_Start_Date: p.Policy_Start_Date ? String(p.Policy_Start_Date).substring(0, 10) : '',
+    Policy_End_Date: p.Policy_End_Date ? String(p.Policy_End_Date).substring(0, 10) : '',
+    Date: p.Date ? String(p.Date).substring(0, 10) : '',
+    OD_Net_Premium: parseFloat(p.OD_Net_Premium) || 0,
+    Premium: parseFloat(p.Premium) || 0,
+    Renewal_Status: String(p.Renewal_Status || 'Active').trim(),
+    PDF_Filename: String(p.PDF_Filename || '').trim()
+  };
+}
 
 // -----------------------------------------------------------------------------
 // INITIALIZATION
@@ -171,11 +200,8 @@ function initEventListeners() {
     applyFilters();
   });
 
-  // Company Filter
-  document.getElementById('companyFilterSelect').addEventListener('change', (e) => {
-    state.companyFilter = e.target.value;
-    applyFilters();
-  });
+  // Searchable Company Dropdown Setup
+  initSearchableCompanyDropdown();
 
   // Export CSV
   document.getElementById('exportCsvBtn').addEventListener('click', exportFilteredCSV);
@@ -231,16 +257,105 @@ function initEventListeners() {
   document.getElementById('commitAllBtn').addEventListener('click', commitAllParsedPolicies);
 
   // Pill Tabs
-  document.getElementById('tabDashboard').addEventListener('click', () => {
-    switchTab('dashboard');
+  document.getElementById('tabDashboard').addEventListener('click', () => switchTab('dashboard'));
+  document.getElementById('tabPolicies').addEventListener('click', () => switchTab('policies'));
+  document.getElementById('tabRenewals').addEventListener('click', () => switchTab('renewals'));
+}
+
+// -----------------------------------------------------------------------------
+// SEARCHABLE COMPANY DROPDOWN COMPONENT
+// -----------------------------------------------------------------------------
+function initSearchableCompanyDropdown() {
+  const container = document.getElementById('companyDropdownContainer');
+  const btn = document.getElementById('companyDropdownBtn');
+  const menu = document.getElementById('companyDropdownMenu');
+  const searchInput = document.getElementById('companySearchInput');
+
+  if (!btn || !menu) return;
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isHidden = menu.classList.contains('hidden');
+    if (isHidden) {
+      menu.classList.remove('hidden');
+      searchInput.value = '';
+      filterCompanyList('');
+      searchInput.focus();
+    } else {
+      menu.classList.add('hidden');
+    }
   });
-  document.getElementById('tabPolicies').addEventListener('click', () => {
-    switchTab('policies');
+
+  // Filter list as user types in search box
+  searchInput.addEventListener('input', (e) => {
+    filterCompanyList(e.target.value.toLowerCase().trim());
   });
-  document.getElementById('tabRenewals').addEventListener('click', () => {
-    switchTab('renewals');
+
+  searchInput.addEventListener('click', (e) => e.stopPropagation());
+
+  // Close when clicking outside
+  document.addEventListener('click', (e) => {
+    if (!container.contains(e.target)) {
+      menu.classList.add('hidden');
+    }
   });
 }
+
+function updateCompanyDropdownOptions() {
+  const compMap = new Map();
+  state.policies.forEach(p => {
+    const name = String(p.Insurance_Company || '').trim();
+    if (name) {
+      compMap.set(name, (compMap.get(name) || 0) + 1);
+    }
+  });
+
+  state.availableCompanies = Array.from(compMap.entries()).map(([name, count]) => ({ name, count }));
+  state.availableCompanies.sort((a, b) => b.count - a.count);
+
+  filterCompanyList('');
+}
+
+function filterCompanyList(query) {
+  const listEl = document.getElementById('companyOptionsList');
+  if (!listEl) return;
+
+  const totalCount = state.policies.length;
+  let html = `
+    <button type="button" onclick="selectCompanyFilter('ALL', 'All Insurance Companies')"
+      class="w-full text-left px-3 py-1.5 rounded-lg flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800 transition ${state.companyFilter === 'ALL' ? 'bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 font-bold' : 'text-slate-700 dark:text-slate-300'}">
+      <span>All Insurance Companies</span>
+      <span class="text-[10px] font-semibold px-1.5 py-0.2 bg-slate-200 dark:bg-slate-700 rounded-full">${totalCount}</span>
+    </button>
+  `;
+
+  const filtered = state.availableCompanies.filter(c => c.name.toLowerCase().includes(query));
+
+  filtered.forEach(c => {
+    const isSelected = state.companyFilter.toLowerCase() === c.name.toLowerCase();
+    html += `
+      <button type="button" onclick="selectCompanyFilter('${escapeHtml(c.name)}', '${escapeHtml(c.name)}')"
+        class="w-full text-left px-3 py-1.5 rounded-lg flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800 transition ${isSelected ? 'bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 font-bold' : 'text-slate-700 dark:text-slate-300'}">
+        <span class="truncate pr-2">${escapeHtml(c.name)}</span>
+        <span class="text-[10px] font-semibold px-1.5 py-0.2 bg-slate-200 dark:bg-slate-700 rounded-full">${c.count}</span>
+      </button>
+    `;
+  });
+
+  if (filtered.length === 0 && query) {
+    html += `<div class="p-2 text-center text-slate-400 text-xs">No matching company</div>`;
+  }
+
+  listEl.innerHTML = html;
+  if (window.lucide) lucide.createIcons();
+}
+
+window.selectCompanyFilter = function(filterVal, label) {
+  state.companyFilter = filterVal;
+  document.getElementById('selectedCompanyLabel').textContent = label;
+  document.getElementById('companyDropdownMenu').classList.add('hidden');
+  applyFilters();
+};
 
 function switchTab(tab) {
   const tabs = ['tabDashboard', 'tabPolicies', 'tabRenewals'];
@@ -258,7 +373,6 @@ function switchTab(tab) {
     state.activeBucket = 'ALL';
   } else if (tab === 'renewals') {
     document.getElementById('tabRenewals').classList.add('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
-    // Pre-select 30D for renewal tab
     state.activeBucket = '30D';
     document.querySelectorAll('.bucket-btn').forEach(b => {
       if (b.dataset.bucket === '30D') {
@@ -285,7 +399,8 @@ async function loadPolicies(forceSync = false) {
     const data = await res.json();
 
     if (data.success && data.policies) {
-      state.policies = data.policies;
+      state.policies = data.policies.map(normalizePolicy);
+      updateCompanyDropdownOptions();
       computeMetrics();
       applyFilters();
       if (forceSync) showToast('Synchronized with Google Sheet');
@@ -330,7 +445,7 @@ function computeMetrics() {
   document.getElementById('statDue7').textContent = due7;
   document.getElementById('statDue30').textContent = due30;
   document.getElementById('statExpired').textContent = expired;
-  document.getElementById('statGrossPrem').textContent = '₹ ' + totalGross.toLocaleString('en-IN');
+  document.getElementById('statGrossPrem').textContent = '₹ ' + Math.round(totalGross).toLocaleString('en-IN');
 
   const urgentBadge = document.getElementById('urgentBadge');
   if (due7 > 0) {
@@ -342,30 +457,31 @@ function computeMetrics() {
 }
 
 // -----------------------------------------------------------------------------
-// FILTERING LOGIC (BUCKETS + DATE RANGE + COMPANY + SEARCH)
+// FILTERING LOGIC
 // -----------------------------------------------------------------------------
 function applyFilters() {
   const today = new Date();
 
   state.filteredPolicies = state.policies.filter(p => {
-    // 1. Text Search Filter
+    // 1. Text Search Filter (Safe String Checks)
     if (state.searchTerm) {
       const q = state.searchTerm;
       const match =
-        (p.Vehicle_Number && p.Vehicle_Number.toLowerCase().includes(q)) ||
-        (p.Policy_Number && p.Policy_Number.toLowerCase().includes(q)) ||
-        (p.Customer_Name && p.Customer_Name.toLowerCase().includes(q)) ||
-        (p.Mobile_Number && p.Mobile_Number.toLowerCase().includes(q)) ||
-        (p.Vehicle && p.Vehicle.toLowerCase().includes(q)) ||
-        (p.Chassis_Number && p.Chassis_Number.toLowerCase().includes(q)) ||
-        (p.HP_Bank && p.HP_Bank.toLowerCase().includes(q)) ||
-        (p.Insurance_Company && p.Insurance_Company.toLowerCase().includes(q));
+        String(p.Vehicle_Number || '').toLowerCase().includes(q) ||
+        String(p.Policy_Number || '').toLowerCase().includes(q) ||
+        String(p.Customer_Name || '').toLowerCase().includes(q) ||
+        String(p.Mobile_Number || '').toLowerCase().includes(q) ||
+        String(p.Vehicle || '').toLowerCase().includes(q) ||
+        String(p.Chassis_Number || '').toLowerCase().includes(q) ||
+        String(p.Engine_Number || '').toLowerCase().includes(q) ||
+        String(p.HP_Bank || '').toLowerCase().includes(q) ||
+        String(p.Insurance_Company || '').toLowerCase().includes(q);
       if (!match) return false;
     }
 
     // 2. Company Filter
     if (state.companyFilter !== 'ALL') {
-      const comp = (p.Insurance_Company || '').toLowerCase();
+      const comp = String(p.Insurance_Company || '').toLowerCase();
       if (!comp.includes(state.companyFilter.toLowerCase())) return false;
     }
 
@@ -408,7 +524,7 @@ function applyFilters() {
 }
 
 // -----------------------------------------------------------------------------
-// RENDER TABLE
+// RENDER TABLE (FAIL-SAFE ERROR HANDLING PER ROW)
 // -----------------------------------------------------------------------------
 function renderTable() {
   const tbody = document.getElementById('policiesTableBody');
@@ -427,103 +543,108 @@ function renderTable() {
   const today = new Date();
 
   tbody.innerHTML = state.filteredPolicies.map(p => {
-    const id = p.Policy_ID || 'POL-N/A';
-    const vehNo = p.Vehicle_Number || 'N/A';
-    const cust = p.Customer_Name || 'Unknown';
-    const mob = p.Mobile_Number || 'N/A';
-    const polNo = p.Policy_Number || 'N/A';
-    const veh = p.Vehicle || 'N/A';
-    const comp = p.Insurance_Company || 'Unknown';
-    const hp = p.HP_Bank && p.HP_Bank !== 'None' ? p.HP_Bank : 'None';
-    const gross = parseFloat(p.Premium) || 0;
-    const endDateStr = p.Policy_End_Date ? p.Policy_End_Date.substring(0, 10) : 'N/A';
+    try {
+      const id = String(p.Policy_ID || 'POL-N/A');
+      const vehNo = String(p.Vehicle_Number || 'N/A');
+      const cust = String(p.Customer_Name || 'Unknown');
+      const mob = String(p.Mobile_Number || 'N/A');
+      const polNo = String(p.Policy_Number || 'N/A');
+      const veh = String(p.Vehicle || 'N/A');
+      const comp = String(p.Insurance_Company || 'Unknown');
+      const hp = String(p.HP_Bank || 'None');
+      const gross = parseFloat(p.Premium) || 0;
+      const endDateStr = p.Policy_End_Date ? String(p.Policy_End_Date).substring(0, 10) : 'N/A';
 
-    // Status Badge & Relative Expiry
-    let statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Active</span>';
-    let urgencyClass = 'text-slate-700 dark:text-slate-300';
+      // Status Badge & Relative Expiry
+      let statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Active</span>';
+      let urgencyClass = 'text-slate-700 dark:text-slate-300';
 
-    if (p.Policy_End_Date) {
-      const end = new Date(p.Policy_End_Date);
-      if (!isNaN(end.getTime())) {
-        const diffDays = Math.ceil((end - today) / (1000 * 60 * 60 * 24));
-        if (diffDays < 0) {
-          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">Expired</span>';
-          urgencyClass = 'text-rose-600 dark:text-rose-400 font-semibold';
-        } else if (diffDays <= 7) {
-          statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">Due ${diffDays}d</span>`;
-          urgencyClass = 'text-amber-600 dark:text-amber-400 font-semibold';
-        } else if (diffDays <= 30) {
-          statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Due ${diffDays}d</span>`;
+      if (p.Policy_End_Date) {
+        const end = new Date(p.Policy_End_Date);
+        if (!isNaN(end.getTime())) {
+          const diffDays = Math.ceil((end - today) / (1000 * 60 * 60 * 24));
+          if (diffDays < 0) {
+            statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">Expired</span>';
+            urgencyClass = 'text-rose-600 dark:text-rose-400 font-semibold';
+          } else if (diffDays <= 7) {
+            statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">Due ${diffDays}d</span>`;
+            urgencyClass = 'text-amber-600 dark:text-amber-400 font-semibold';
+          } else if (diffDays <= 30) {
+            statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Due ${diffDays}d</span>`;
+          }
         }
       }
+
+      // Hypothecation badge
+      const hpBadge = hp && hp !== 'None'
+        ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-medium text-[10px]"><i data-lucide="landmark" class="w-3 h-3"></i> ${escapeHtml(hp)}</span>`
+        : '<span class="text-slate-400">None</span>';
+
+      // Pre-filled WhatsApp message (Guaranteed string replace)
+      const cleanMob = String(mob).replace(/[^0-9]/g, '');
+      const validPhone = cleanMob.length >= 10 ? (cleanMob.startsWith('91') ? cleanMob : '91' + cleanMob) : '';
+      const waText = encodeURIComponent(
+        `Dear ${cust},\nGreetings from AutoSure! Your vehicle insurance for ${vehNo} (${veh}) with ${comp} is due for renewal on ${endDateStr}.\n\nPlease connect with us to renew your policy and safeguard your NCB. Reply to this message for instant renewal quotation.`
+      );
+      const waLink = validPhone ? `https://wa.me/${validPhone}?text=${waText}` : null;
+
+      return `
+        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
+          <td class="py-3 px-3.5 whitespace-nowrap">
+            <div class="font-bold text-slate-900 dark:text-white uppercase tracking-wider">${escapeHtml(vehNo)}</div>
+            <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(id)}</div>
+          </td>
+          <td class="py-3 px-3">
+            <div class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(cust)}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+              <i data-lucide="phone" class="w-3 h-3"></i> ${escapeHtml(mob)}
+            </div>
+          </td>
+          <td class="py-3 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+            ${escapeHtml(polNo)}
+          </td>
+          <td class="py-3 px-3 text-slate-700 dark:text-slate-300 max-w-[180px] truncate" title="${escapeHtml(veh)}">
+            ${escapeHtml(veh)}
+          </td>
+          <td class="py-3 px-3 max-w-[150px] truncate">
+            ${hpBadge}
+          </td>
+          <td class="py-3 px-3 text-slate-700 dark:text-slate-300">
+            ${escapeHtml(comp)}
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap ${urgencyClass}">
+            ${endDateStr}
+          </td>
+          <td class="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">
+            ₹ ${gross.toLocaleString('en-IN')}
+          </td>
+          <td class="py-3 px-3 whitespace-nowrap">
+            ${statusBadge}
+          </td>
+          <td class="py-3 px-3 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1">
+              ${waLink ? `
+                <a href="${waLink}" target="_blank" rel="noopener noreferrer" title="Send WhatsApp Reminder"
+                  class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition">
+                  <i data-lucide="message-circle" class="w-4 h-4"></i>
+                </a>
+              ` : ''}
+              <button onclick="openEditModal('${escapeHtml(id)}')" title="Edit Policy & Mobile"
+                class="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i data-lucide="edit-3" class="w-4 h-4"></i>
+              </button>
+              <button onclick="deletePolicy('${escapeHtml(id)}')" title="Delete Record"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    } catch (err) {
+      console.error('Row render error:', err);
+      return '';
     }
-
-    // Hypothecation badge
-    const hpBadge = hp !== 'None'
-      ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-medium text-[10px]"><i data-lucide="landmark" class="w-3 h-3"></i> ${escapeHtml(hp)}</span>`
-      : '<span class="text-slate-400">None</span>';
-
-    // Pre-filled WhatsApp message
-    const cleanMob = mob.replace(/[^0-9]/g, '');
-    const validPhone = cleanMob.length >= 10 ? (cleanMob.startsWith('91') ? cleanMob : '91' + cleanMob) : '';
-    const waText = encodeURIComponent(
-      `Dear ${cust},\nGreetings from AutoSure! Your vehicle insurance for ${vehNo} (${veh}) with ${comp} is due for renewal on ${endDateStr}.\n\nPlease connect with us to renew your policy and safeguard your NCB. Reply to this message for instant renewal quotation.`
-    );
-    const waLink = validPhone ? `https://wa.me/${validPhone}?text=${waText}` : null;
-
-    return `
-      <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
-        <td class="py-3 px-3.5 whitespace-nowrap">
-          <div class="font-bold text-slate-900 dark:text-white uppercase tracking-wider">${escapeHtml(vehNo)}</div>
-          <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(id)}</div>
-        </td>
-        <td class="py-3 px-3">
-          <div class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(cust)}</div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-            <i data-lucide="phone" class="w-3 h-3"></i> ${escapeHtml(mob)}
-          </div>
-        </td>
-        <td class="py-3 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
-          ${escapeHtml(polNo)}
-        </td>
-        <td class="py-3 px-3 text-slate-700 dark:text-slate-300 max-w-[180px] truncate" title="${escapeHtml(veh)}">
-          ${escapeHtml(veh)}
-        </td>
-        <td class="py-3 px-3 max-w-[150px] truncate">
-          ${hpBadge}
-        </td>
-        <td class="py-3 px-3 text-slate-700 dark:text-slate-300">
-          ${escapeHtml(comp)}
-        </td>
-        <td class="py-3 px-3 whitespace-nowrap ${urgencyClass}">
-          ${endDateStr}
-        </td>
-        <td class="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">
-          ₹ ${gross.toLocaleString('en-IN')}
-        </td>
-        <td class="py-3 px-3 whitespace-nowrap">
-          ${statusBadge}
-        </td>
-        <td class="py-3 px-3 text-right whitespace-nowrap">
-          <div class="inline-flex items-center gap-1">
-            ${waLink ? `
-              <a href="${waLink}" target="_blank" rel="noopener noreferrer" title="Send WhatsApp Reminder"
-                class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition">
-                <i data-lucide="message-circle" class="w-4 h-4"></i>
-              </a>
-            ` : ''}
-            <button onclick="openEditModal('${escapeHtml(id)}')" title="Edit Policy & Mobile"
-              class="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-              <i data-lucide="edit-3" class="w-4 h-4"></i>
-            </button>
-            <button onclick="deletePolicy('${escapeHtml(id)}')" title="Delete Record"
-              class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </td>
-      </tr>
-    `;
   }).join('');
 
   if (window.lucide) lucide.createIcons();
@@ -547,8 +668,8 @@ window.openEditModal = function(policyId) {
   document.getElementById('editEngineNumber').value = policy.Engine_Number || '';
   document.getElementById('editHpBank').value = policy.HP_Bank || 'None';
   document.getElementById('editInsuranceType').value = policy.Insurance_Type || '';
-  document.getElementById('editStartDate').value = policy.Policy_Start_Date ? policy.Policy_Start_Date.substring(0, 10) : '';
-  document.getElementById('editEndDate').value = policy.Policy_End_Date ? policy.Policy_End_Date.substring(0, 10) : '';
+  document.getElementById('editStartDate').value = policy.Policy_Start_Date ? String(policy.Policy_Start_Date).substring(0, 10) : '';
+  document.getElementById('editEndDate').value = policy.Policy_End_Date ? String(policy.Policy_End_Date).substring(0, 10) : '';
   document.getElementById('editOdNetPremium').value = policy.OD_Net_Premium || 0;
   document.getElementById('editGrossPremium').value = policy.Premium || 0;
 
@@ -570,7 +691,7 @@ async function handleSaveEdit(e) {
   saveBtn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Saving to Google Sheet...';
   if (window.lucide) lucide.createIcons();
 
-  const updatedData = {
+  const updatedData = normalizePolicy({
     Policy_ID: policyId,
     Customer_Name: document.getElementById('editCustomerName').value.trim(),
     Mobile_Number: document.getElementById('editMobileNumber').value.trim(),
@@ -586,7 +707,7 @@ async function handleSaveEdit(e) {
     Policy_End_Date: document.getElementById('editEndDate').value,
     OD_Net_Premium: parseFloat(document.getElementById('editOdNetPremium').value) || 0,
     Premium: parseFloat(document.getElementById('editGrossPremium').value) || 0
-  };
+  });
 
   try {
     const res = await fetch(`/api/policies/${encodeURIComponent(policyId)}`, {
@@ -600,11 +721,12 @@ async function handleSaveEdit(e) {
       showToast('Policy updated in Google Sheet successfully!');
       closeEditModal();
 
-      // Update local state directly
+      // Update local state directly with normalized data
       const idx = state.policies.findIndex(p => String(p.Policy_ID).trim() === String(policyId).trim());
       if (idx !== -1) {
         state.policies[idx] = { ...state.policies[idx], ...updatedData };
       }
+      updateCompanyDropdownOptions();
       computeMetrics();
       applyFilters();
     } else {
@@ -634,6 +756,7 @@ window.deletePolicy = async function(policyId) {
     if (result.success) {
       showToast('Policy deleted from Google Sheet.');
       state.policies = state.policies.filter(p => String(p.Policy_ID).trim() !== String(policyId).trim());
+      updateCompanyDropdownOptions();
       computeMetrics();
       applyFilters();
     } else {
@@ -691,8 +814,8 @@ function exportFilteredCSV() {
       escapeCsv(p.HP_Bank),
       escapeCsv(p.Insurance_Company),
       escapeCsv(p.Insurance_Type),
-      escapeCsv(p.Policy_Start_Date ? p.Policy_Start_Date.substring(0, 10) : ''),
-      escapeCsv(p.Policy_End_Date ? p.Policy_End_Date.substring(0, 10) : ''),
+      escapeCsv(p.Policy_Start_Date ? String(p.Policy_Start_Date).substring(0, 10) : ''),
+      escapeCsv(p.Policy_End_Date ? String(p.Policy_End_Date).substring(0, 10) : ''),
       escapeCsv(p.OD_Net_Premium || 0),
       escapeCsv(p.Premium || 0),
       escapeCsv(p.Renewal_Status || 'Active'),
@@ -740,7 +863,7 @@ async function handleFilesUpload(fileList) {
     const data = await res.json();
 
     if (data.success && data.results) {
-      state.parsedUploads = data.results;
+      state.parsedUploads = data.results.map(normalizePolicy);
       renderParsedCards();
       resultsContainer.classList.remove('hidden');
       footer.classList.remove('hidden');
@@ -765,51 +888,51 @@ function renderParsedCards() {
         <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
           <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
             <i data-lucide="file-check" class="w-4 h-4 text-brand-600"></i>
-            <span>${escapeHtml(item.file || 'Document')}</span>
+            <span>${escapeHtml(item.file || item.PDF_Filename || 'Document')}</span>
           </div>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
-            ${escapeHtml(item.insurance_company || 'Detected')}
+            ${escapeHtml(item.Insurance_Company || item.insurance_company || 'Detected')}
           </span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div>
             <span class="text-[10px] text-slate-400 block">Vehicle Reg</span>
-            <input type="text" value="${escapeHtml(item.vehicle_number || '')}" onchange="state.parsedUploads[${idx}].vehicle_number = this.value"
+            <input type="text" value="${escapeHtml(item.Vehicle_Number || item.vehicle_number || '')}" onchange="state.parsedUploads[${idx}].Vehicle_Number = this.value"
               class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded uppercase font-semibold" />
           </div>
           <div>
             <span class="text-[10px] text-slate-400 block">Customer Name</span>
-            <input type="text" value="${escapeHtml(item.customer_name || '')}" onchange="state.parsedUploads[${idx}].customer_name = this.value"
+            <input type="text" value="${escapeHtml(item.Customer_Name || item.customer_name || '')}" onchange="state.parsedUploads[${idx}].Customer_Name = this.value"
               class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
           </div>
           <div>
             <span class="text-[10px] text-slate-400 block">Mobile No</span>
-            <input type="text" value="${escapeHtml(item.mobile_number || '')}" onchange="state.parsedUploads[${idx}].mobile_number = this.value"
+            <input type="text" value="${escapeHtml(item.Mobile_Number || item.mobile_number || '')}" onchange="state.parsedUploads[${idx}].Mobile_Number = this.value"
               class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
           </div>
           <div>
             <span class="text-[10px] text-slate-400 block">Policy Number</span>
-            <input type="text" value="${escapeHtml(item.policy_number || '')}" onchange="state.parsedUploads[${idx}].policy_number = this.value"
+            <input type="text" value="${escapeHtml(item.Policy_Number || item.policy_number || '')}" onchange="state.parsedUploads[${idx}].Policy_Number = this.value"
               class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-mono" />
           </div>
           <div>
             <span class="text-[10px] text-slate-400 block">Expiry Date</span>
-            <input type="date" value="${item.policy_end_date ? item.policy_end_date.substring(0, 10) : ''}" onchange="state.parsedUploads[${idx}].policy_end_date = this.value"
+            <input type="date" value="${item.Policy_End_Date ? String(item.Policy_End_Date).substring(0, 10) : ''}" onchange="state.parsedUploads[${idx}].Policy_End_Date = this.value"
               class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
           </div>
           <div>
             <span class="text-[10px] text-slate-400 block">HP Bank</span>
-            <input type="text" value="${escapeHtml(item.hp_bank || 'None')}" onchange="state.parsedUploads[${idx}].hp_bank = this.value"
+            <input type="text" value="${escapeHtml(item.HP_Bank || item.hp_bank || 'None')}" onchange="state.parsedUploads[${idx}].HP_Bank = this.value"
               class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
           </div>
           <div>
             <span class="text-[10px] text-slate-400 block">Gross Prem (₹)</span>
-            <input type="number" step="0.01" value="${item.premium || 0}" onchange="state.parsedUploads[${idx}].premium = parseFloat(this.value)"
+            <input type="number" step="0.01" value="${item.Premium || item.premium || 0}" onchange="state.parsedUploads[${idx}].Premium = parseFloat(this.value)"
               class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-semibold" />
           </div>
           <div>
             <span class="text-[10px] text-slate-400 block">OD / Net Prem (₹)</span>
-            <input type="number" step="0.01" value="${item.od_net_premium || 0}" onchange="state.parsedUploads[${idx}].od_net_premium = parseFloat(this.value)"
+            <input type="number" step="0.01" value="${item.OD_Net_Premium || item.od_net_premium || 0}" onchange="state.parsedUploads[${idx}].OD_Net_Premium = parseFloat(this.value)"
               class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
           </div>
         </div>
@@ -854,7 +977,6 @@ async function commitAllParsedPolicies() {
 function showToast(msg, isError = false) {
   const toast = document.getElementById('toast');
   const toastMsg = document.getElementById('toastMsg');
-  const toastIcon = document.getElementById('toastIcon');
 
   toastMsg.textContent = msg;
   if (isError) {
@@ -871,7 +993,7 @@ function showToast(msg, isError = false) {
 }
 
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
