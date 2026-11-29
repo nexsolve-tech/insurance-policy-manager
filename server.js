@@ -253,8 +253,8 @@ app.get('/api/stats', async (req, res) => {
   }
 });
 
-// Serve frontend for all client routes
-app.get('*', (req, res) => {
+// Serve frontend for all client routes (SPA fallback)
+app.use((req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
