@@ -681,24 +681,13 @@ function renderTable() {
             </div>
           </td>
 
-          <!-- 6. Actions -->
+          <!-- 6. Actions Dropdown -->
           <td class="py-3 px-3 text-right whitespace-nowrap">
-            <div class="inline-flex items-center gap-0.5">
-              ${waLink ? `
-                <a href="${waLink}" target="_blank" rel="noopener noreferrer" title="Send WhatsApp Renewal Message"
-                  class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition">
-                  <i data-lucide="message-circle" class="w-4 h-4"></i>
-                </a>
-              ` : ''}
-              <button onclick="openEditModal('${escapeHtml(id)}')" title="Edit Policy & Mobile"
-                class="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                <i data-lucide="edit-3" class="w-4 h-4"></i>
-              </button>
-              <button onclick="deletePolicy('${escapeHtml(id)}')" title="Delete Record"
-                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-            </div>
+            <button type="button" onclick="toggleActionMenu(event, '${escapeHtml(id)}')"
+              class="action-dropdown-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 shadow-sm transition">
+              <span>Action</span>
+              <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+            </button>
           </td>
         </tr>
       `;
@@ -710,6 +699,105 @@ function renderTable() {
 
   if (window.lucide) lucide.createIcons();
 }
+
+// -----------------------------------------------------------------------------
+// ACTIONS DROPDOWN MENU
+// -----------------------------------------------------------------------------
+window.toggleActionMenu = function(event, policyId) {
+  event.stopPropagation();
+  const existing = document.getElementById('globalActionDropdown');
+  if (existing && existing.dataset.policyId === policyId) {
+    existing.remove();
+    return;
+  }
+  if (existing) existing.remove();
+
+  const policy = state.policies.find(p => String(p.Policy_ID).trim() === String(policyId).trim());
+  if (!policy) return;
+
+  const btn = event.currentTarget;
+  const rect = btn.getBoundingClientRect();
+
+  const rawMob = String(policy.Mobile_Number || '').replace(/[^0-9]/g, '');
+  const validPhone = rawMob.length === 10 ? '91' + rawMob : (rawMob.length === 12 && rawMob.startsWith('91') ? rawMob : null);
+  const waText = encodeURIComponent(
+    `Hello ${policy.Customer_Name || 'Sir/Madam'}, gentle reminder from AutoSure Insurance: your vehicle policy for ${policy.Vehicle_Number || ''} (${policy.Vehicle || ''}) is expiring on ${policy.Policy_End_Date || ''}. Kindly renew to ensure uninterrupted coverage.`
+  );
+  const waLink = validPhone ? `https://wa.me/${validPhone}?text=${waText}` : null;
+
+  const menu = document.createElement('div');
+  menu.id = 'globalActionDropdown';
+  menu.dataset.policyId = policyId;
+  menu.className = 'fixed z-50 w-44 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl py-1 text-xs glass';
+
+  let top = rect.bottom + 4;
+  let left = rect.right - 176;
+  if (left < 10) left = 10;
+  if (rect.bottom + 170 > window.innerHeight) {
+    top = Math.max(10, rect.top - 150);
+  }
+
+  menu.style.top = `${top}px`;
+  menu.style.left = `${left}px`;
+
+  menu.innerHTML = `
+    <button onclick="openEditModal('${escapeHtml(policyId)}'); closeActionDropdown();" class="w-full text-left px-3.5 py-2 flex items-center gap-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-brand-600 dark:hover:text-brand-400 font-medium transition">
+      <i data-lucide="edit-3" class="w-3.5 h-3.5 text-brand-600"></i>
+      <span>Edit Policy</span>
+    </button>
+    ${waLink ? `
+      <a href="${waLink}" target="_blank" rel="noopener noreferrer" onclick="closeActionDropdown();" class="w-full text-left px-3.5 py-2 flex items-center gap-2.5 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-medium transition">
+        <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-500"></i>
+        <span>Send WhatsApp</span>
+      </a>
+    ` : ''}
+    <button onclick="copyPolicySummary('${escapeHtml(policyId)}'); closeActionDropdown();" class="w-full text-left px-3.5 py-2 flex items-center gap-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition">
+      <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-400"></i>
+      <span>Copy Details</span>
+    </button>
+    <div class="border-t border-slate-100 dark:border-slate-800 my-1"></div>
+    <button onclick="deletePolicy('${escapeHtml(policyId)}'); closeActionDropdown();" class="w-full text-left px-3.5 py-2 flex items-center gap-2.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-medium transition">
+      <i data-lucide="trash-2" class="w-3.5 h-3.5 text-rose-500"></i>
+      <span>Delete Record</span>
+    </button>
+  `;
+
+  document.body.appendChild(menu);
+  if (window.lucide) lucide.createIcons();
+};
+
+window.closeActionDropdown = function() {
+  const m = document.getElementById('globalActionDropdown');
+  if (m) m.remove();
+};
+
+window.copyPolicySummary = function(policyId) {
+  const p = state.policies.find(item => String(item.Policy_ID).trim() === String(policyId).trim());
+  if (!p) return;
+  const summary = `Vehicle: ${p.Vehicle_Number || ''} (${p.Vehicle || ''})
+Customer: ${p.Customer_Name || ''} (${p.Mobile_Number || 'N/A'})
+Policy No: ${p.Policy_Number || ''}
+Insurer: ${p.Insurance_Company || ''}
+Expiry: ${p.Policy_End_Date || ''}
+Gross Premium: ₹ ${parseFloat(p.Premium || 0).toLocaleString('en-IN')}`;
+  
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(summary).then(() => {
+      showToast('Policy details copied to clipboard!');
+    }).catch(() => {
+      showToast('Policy: ' + p.Vehicle_Number);
+    });
+  } else {
+    showToast('Policy: ' + p.Vehicle_Number);
+  }
+};
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#globalActionDropdown') && !e.target.closest('.action-dropdown-btn')) {
+    window.closeActionDropdown();
+  }
+});
+window.addEventListener('scroll', window.closeActionDropdown, true);
 
 // -----------------------------------------------------------------------------
 // EDIT MODAL & SAVE TO GOOGLE SHEET
