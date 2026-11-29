@@ -812,6 +812,18 @@ function extractUniversalFallback(txt, filename) {
     }
   }
 
+  // Dynamic Insurer Name detection if not in dictionary
+  if (res.insurance_company === 'General Insurance Provider') {
+    const compHeaderM = txt.match(/([A-Z\s]{4,50}(?:General\s*Insurance|Insurance\s*Company|Assurance\s*Co(?:\.|mpany)?)[A-Z\s\.\(\),]*)/i);
+    if (compHeaderM) {
+      res.insurance_company = cleanText(compHeaderM[1]);
+    }
+  }
+
+  // Insurance Type
+  const typeM = txt.match(/(?:Commercial\s*Vehicle[^\n]+|Private\s*Car\s*Package[^\n]+|Package\s*Policy|Liability\s*Only|Comprehensive\s*Motor[^\n]+|Two-Wheeler[^\n]+|Standalone\s*Own\s*Damage[^\n]+)/i);
+  if (typeM) res.insurance_type = cleanText(typeM[0]);
+
   // 2. Policy Number
   const pNo = txt.match(/(?:Policy\s*(?:\/\s*Certificate)?\s*No\.?|Policy\s*Number|Certificate\s*No\.?)\s*[:\s]*([A-Z0-9\/\-_]{7,35})/i);
   if (pNo) res.policy_number = pNo[1].trim();
@@ -841,21 +853,32 @@ function extractUniversalFallback(txt, filename) {
   const egM = txt.match(/Engine\s*(?:No\.?|Number)\s*[:\s]*([A-Z0-9]+)/i);
   if (egM) res.engine_number = egM[1].trim();
 
-  // 8. Dates
+  // 8. Vehicle Make / Model
+  const makeModelM = txt.match(/(?:Vehicle\s*Make\s*\/\s*Model|Make\s*\/\s*Model|Make\s*&\s*Model|Vehicle\s*Model)\s*[:\s]*([A-Z0-9\/\-\s]+?)(?:Body|Seating|Fuel|Cubic|Chassis|Engine|Type|\n)/i) ||
+                     txt.match(/Make\s*:\s*([^\n]+)[\s\S]*?Model\s*:\s*([^\n]+)/i);
+  if (makeModelM) {
+    if (makeModelM[2]) res.vehicle = cleanText(makeModelM[1]) + ' ' + cleanText(makeModelM[2]);
+    else res.vehicle = cleanText(makeModelM[1]);
+  }
+
+  // 9. Dates
   const periodM = txt.match(/(?:Period\s*of\s*Insurance|valid\s*from)[\s\S]*?(?:From|between)?\s*[:\s]*([0-9]{1,2}[\/\-\.][0-9]{1,2}[\/\-\.][0-9]{2,4}|[A-Za-z]{3}\s*\d{1,2},?\s*\d{4}|\d{1,2}\s*[A-Za-z]{3},?\s*\d{4})[\s\S]*?(?:To|to|until)\s*[:\s]*(?:Midnight\s*of\s*)?([0-9]{1,2}[\/\-\.][0-9]{1,2}[\/\-\.][0-9]{2,4}|[A-Za-z]{3}\s*\d{1,2},?\s*\d{4}|\d{1,2}\s*[A-Za-z]{3},?\s*\d{4})/i);
   if (periodM) {
     res.policy_start_date = parseDateStr(periodM[1]);
     res.policy_end_date = parseDateStr(periodM[2]);
   }
 
-  // 9. Premium
+  const dtM = txt.match(/(?:Date\s*of\s*Issue|Policy\s*Issuance\s*Date|Issue\s*Date|Receipt\s*Date|Date)\s*[:\s]+([0-9A-Za-z\/\-\s]+)/i);
+  if (dtM) res.issue_date = parseDateStr(dtM[1]);
+
+  // 10. Premium
   const grossM = txt.match(/(?:Total\s*Premium|Gross\s*Premium|Final\s*Premium|Total\s*Amount\s*Payable|Policy\s*premium\s*including\s*Tax|Premium\s*Amount\s*\(Including\s*GST\))\s*(?:Payable\s*In\s*`?|Rs\.?|₹|:)?\s*([0-9,]+\.?\d*)/i);
   if (grossM) res.premium = parseCurrency(grossM[1]);
 
   const netM = txt.match(/(?:Net\s*Premium|Total\s*Own\s*Damage\s*Premium|Total\s*Liability\s*Premium|Own\s*Damage\s*Premium)\s*(?:\(A\))?\s*(?:Rs\.?|₹|:)?\s*([0-9,]+\.?\d*)/i);
   if (netM) res.od_net_premium = parseCurrency(netM[1]);
 
-  // 10. Hypothecation
+  // 11. Hypothecation
   const hpM = txt.match(/(?:Hypothecated\s*(?:With|To)|Hire\s*Purchase|Financier\s*Details|Lease\s*with)\s*[:\s]*([^\n\r]+)/i);
   if (hpM && !hpM[1].includes('NA') && !hpM[1].includes('No') && hpM[1].trim().length > 2) {
     res.hp_bank = cleanText(hpM[1]);

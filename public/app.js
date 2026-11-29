@@ -213,18 +213,16 @@ function initEventListeners() {
   // Edit Modal Submit
   document.getElementById('editPolicyForm').addEventListener('submit', handleSaveEdit);
 
-  // Upload Modal Open / Close
+  // Upload Modal Open / Close / Reset Logic
   const uploadModal = document.getElementById('uploadModal');
-  document.getElementById('openUploadBtn').addEventListener('click', () => {
-    uploadModal.classList.remove('hidden');
-    state.parsedUploads = [];
-    document.getElementById('parsedResultsContainer').classList.add('hidden');
-    document.getElementById('uploadModalFooter').classList.add('hidden');
-    if (window.lucide) lucide.createIcons();
-  });
-
-  document.getElementById('closeUploadModalBtn').addEventListener('click', () => {
-    uploadModal.classList.add('hidden');
+  document.getElementById('openUploadBtn').addEventListener('click', openUploadModal);
+  document.getElementById('closeUploadModalBtn').addEventListener('click', closeUploadModal);
+  
+  // Close on backdrop click
+  uploadModal.addEventListener('click', (e) => {
+    if (e.target === uploadModal) {
+      closeUploadModal();
+    }
   });
 
   // Drag and drop PDF upload
@@ -593,46 +591,77 @@ function renderTable() {
 
       return `
         <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
-          <td class="py-3 px-3.5 whitespace-nowrap">
-            <div class="font-bold text-slate-900 dark:text-white uppercase tracking-wider">${escapeHtml(vehNo)}</div>
-            <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(id)}</div>
-            ${p.Chassis_Number ? `<div class="text-[9px] text-slate-400 font-mono tracking-tight truncate max-w-[140px]" title="Chassis: ${escapeHtml(p.Chassis_Number)}">VIN: ${escapeHtml(p.Chassis_Number)}</div>` : ''}
-          </td>
-          <td class="py-3 px-3">
-            <div class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(cust)}</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-              <i data-lucide="phone" class="w-3 h-3"></i> ${escapeHtml(mob)}
+          <!-- 1. Vehicle & Specs -->
+          <td class="py-3 px-3.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold font-mono text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 uppercase tracking-wider text-[11px]">
+                ${escapeHtml(vehNo)}
+              </span>
+              <span class="text-[9px] text-slate-400 font-mono">${escapeHtml(id)}</span>
+            </div>
+            <div class="font-semibold text-slate-800 dark:text-slate-200 truncate mt-1 text-[11px]" title="${escapeHtml(veh)}">
+              ${escapeHtml(veh)}
+            </div>
+            <div class="text-[10px] text-slate-400 font-mono flex items-center gap-1.5 mt-0.5 truncate">
+              ${p.Chassis_Number ? `<span title="Chassis: ${escapeHtml(p.Chassis_Number)}">VIN: ${escapeHtml(p.Chassis_Number.slice(-8))}</span>` : ''}
+              ${p.Chassis_Number && p.Engine_Number ? '<span>•</span>' : ''}
+              ${p.Engine_Number ? `<span title="Engine: ${escapeHtml(p.Engine_Number)}">Eng: ${escapeHtml(p.Engine_Number)}</span>` : ''}
             </div>
           </td>
-          <td class="py-3 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
-            <div class="font-semibold">${escapeHtml(polNo)}</div>
-            ${p.Insurance_Type ? `<div class="text-[10px] font-sans text-slate-400 truncate max-w-[150px]" title="${escapeHtml(p.Insurance_Type)}">${escapeHtml(p.Insurance_Type)}</div>` : ''}
+
+          <!-- 2. Customer & Financier -->
+          <td class="py-3 px-3">
+            <div class="font-bold text-slate-900 dark:text-white truncate text-[11px]" title="${escapeHtml(cust)}">
+              ${escapeHtml(cust)}
+            </div>
+            <div class="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+              <i data-lucide="phone" class="w-3 h-3 text-slate-400"></i>
+              <span>${escapeHtml(mob)}</span>
+            </div>
+            <div class="mt-0.5">
+              ${hpBadge}
+            </div>
           </td>
-          <td class="py-3 px-3 text-slate-700 dark:text-slate-300 max-w-[180px]" title="${escapeHtml(veh)}">
-            <div class="truncate font-medium">${escapeHtml(veh)}</div>
-            ${p.Engine_Number ? `<div class="text-[9px] text-slate-400 font-mono tracking-tight truncate" title="Engine: ${escapeHtml(p.Engine_Number)}">Eng: ${escapeHtml(p.Engine_Number)}</div>` : ''}
+
+          <!-- 3. Policy & Insurer -->
+          <td class="py-3 px-3">
+            <div class="font-bold text-slate-900 dark:text-white truncate text-[11px]" title="${escapeHtml(comp)}">
+              ${escapeHtml(comp)}
+            </div>
+            <div class="font-mono text-[11px] text-brand-600 dark:text-brand-400 font-semibold truncate mt-0.5">
+              ${escapeHtml(polNo)}
+            </div>
+            <div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(p.Insurance_Type)}">
+              ${escapeHtml(p.Insurance_Type || 'Package Policy')}
+            </div>
           </td>
-          <td class="py-3 px-3 max-w-[150px] truncate">
-            ${hpBadge}
+
+          <!-- 4. Validity & Status -->
+          <td class="py-3 px-3">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold text-xs ${urgencyClass}">${endDateStr}</span>
+              ${statusBadge}
+            </div>
+            <div class="text-[10px] text-slate-400 mt-1">
+              ${startDateStr ? `Valid from: ${startDateStr}` : '1 Year Cover'}
+            </div>
           </td>
-          <td class="py-3 px-3 text-slate-700 dark:text-slate-300">
-            ${escapeHtml(comp)}
-          </td>
-          <td class="py-3 px-3 whitespace-nowrap ${urgencyClass}">
-            <div class="font-semibold">${endDateStr}</div>
-            ${startDateStr ? `<div class="text-[9px] font-normal text-slate-400">Start: ${startDateStr}</div>` : ''}
-          </td>
-          <td class="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-            <div>₹ ${gross.toLocaleString('en-IN')}</div>
-            ${odNetPrem > 0 ? `<div class="text-[9px] font-normal text-slate-400">OD: ₹ ${odNetPrem.toLocaleString('en-IN')}</div>` : ''}
-          </td>
+
+          <!-- 5. Premium -->
           <td class="py-3 px-3 whitespace-nowrap">
-            ${statusBadge}
+            <div class="font-extrabold text-xs text-slate-900 dark:text-white">
+              ₹ ${gross.toLocaleString('en-IN')}
+            </div>
+            <div class="text-[10px] text-slate-400 mt-0.5">
+              ${odNetPrem > 0 ? `OD: ₹ ${odNetPrem.toLocaleString('en-IN')}` : 'Gross Total'}
+            </div>
           </td>
+
+          <!-- 6. Actions -->
           <td class="py-3 px-3 text-right whitespace-nowrap">
-            <div class="inline-flex items-center gap-1">
+            <div class="inline-flex items-center gap-0.5">
               ${waLink ? `
-                <a href="${waLink}" target="_blank" rel="noopener noreferrer" title="Send WhatsApp Reminder"
+                <a href="${waLink}" target="_blank" rel="noopener noreferrer" title="Send WhatsApp Renewal Message"
                   class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition">
                   <i data-lucide="message-circle" class="w-4 h-4"></i>
                 </a>
@@ -848,6 +877,37 @@ function exportFilteredCSV() {
 // -----------------------------------------------------------------------------
 // PDF UPLOAD & PARSING
 // -----------------------------------------------------------------------------
+function resetUploadModalState() {
+  const dropzone = document.getElementById('dropzone');
+  const progress = document.getElementById('uploadProgress');
+  const resultsContainer = document.getElementById('parsedResultsContainer');
+  const footer = document.getElementById('uploadModalFooter');
+  const fileInput = document.getElementById('pdfFileInput');
+  const parsedCardsList = document.getElementById('parsedCardsList');
+
+  state.parsedUploads = [];
+  if (fileInput) fileInput.value = '';
+  if (parsedCardsList) parsedCardsList.innerHTML = '';
+  if (dropzone) dropzone.classList.remove('hidden');
+  if (progress) progress.classList.add('hidden');
+  if (resultsContainer) resultsContainer.classList.add('hidden');
+  if (footer) footer.classList.add('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function openUploadModal() {
+  resetUploadModalState();
+  const uploadModal = document.getElementById('uploadModal');
+  if (uploadModal) uploadModal.classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeUploadModal() {
+  const uploadModal = document.getElementById('uploadModal');
+  if (uploadModal) uploadModal.classList.add('hidden');
+  resetUploadModalState();
+}
+
 async function handleFilesUpload(fileList) {
   const formData = new FormData();
   for (let i = 0; i < fileList.length; i++) {
@@ -1031,7 +1091,7 @@ async function commitAllParsedPolicies() {
 
     if (result.success) {
       showToast(`Successfully saved ${state.parsedUploads.length} policies to Google Sheet!`);
-      document.getElementById('uploadModal').classList.add('hidden');
+      closeUploadModal();
       loadPolicies(true);
     } else {
       showToast('Error: ' + (result.error || 'Failed to save'), true);
