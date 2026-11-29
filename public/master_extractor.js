@@ -669,16 +669,23 @@ function extractUnitedIndia(txt, filename) {
 function extractOriental(txt, filename) {
   const res = {
     insurance_company: 'The Oriental Insurance Company Limited',
-    insurance_type: 'Private Car Package Cover Policy'
+    insurance_type: 'Private Car Package Policy'
   };
 
-  const typeM = txt.match(/PVT\s*CAR\s*-[^\n]+/i) || txt.match(/MOTOR\s*INSURANCE[^\n]+/i);
-  if (typeM) res.insurance_type = cleanText(typeM[0]);
+  if (txt.includes('PVT CAR - PACKAGE') || txt.includes('PACKAGE COVER POLICY') || txt.includes('PRIVATE CAR PACKAGE')) {
+    res.insurance_type = 'Private Car Package Policy';
+  } else if (txt.includes('STANDALONE OWN DAMAGE')) {
+    res.insurance_type = 'Standalone Own Damage Policy';
+  } else if (txt.includes('TWO WHEELER') || txt.includes('MOTORCYCLE')) {
+    res.insurance_type = 'Two-Wheeler Package Policy';
+  } else if (txt.includes('LIABILITY ONLY') || txt.includes('ACT ONLY')) {
+    res.insurance_type = 'Liability Only Policy';
+  }
 
   const pNo = txt.match(/Policy\s*No\s*:\s*([0-9A-Z\/]+)/i);
   if (pNo) res.policy_number = pNo[1].trim();
 
-  const nameM = txt.match(/Insured\s*Name\s*:\s*([^\(]+)(?:\(GSTIN|\n)/i);
+  const nameM = txt.match(/Insured(?:\'s)?\s*Name\s*:\s*([^\(\n\r]+)/i);
   if (nameM) res.customer_name = cleanText(nameM[1]);
 
   const mobM = txt.match(/Tel\.\/Fax\/Email\s*:\s*([0-9\*xX]{8,12})/i);
@@ -687,7 +694,7 @@ function extractOriental(txt, filename) {
   const regM = txt.match(/(GJ[0-9]{2}[A-Z]{1,2}[0-9]{4})/i);
   res.vehicle_number = regM ? cleanRegNo(regM[1]) : getRegFromFilename(filename);
 
-  const periodM = txt.match(/Period\s*of\s*Insurance\s*:\s*FROM\s*([0-9\-]+)[\s\S]*?TO\s*([0-9\-]+)/i);
+  const periodM = txt.match(/(?:Period\s*of\s*Insurance\s*:\s*)?FROM\s*([0-9\-]+)[\s\S]*?TO\s*([0-9\-]+)/i);
   if (periodM) {
     res.policy_start_date = parseDateStr(periodM[1]);
     res.policy_end_date = parseDateStr(periodM[2]);
@@ -703,13 +710,20 @@ function extractOriental(txt, filename) {
               txt.match(/Date\s*:\s*([0-9\-]{10})/i);
   if (dtM) res.issue_date = parseDateStr(dtM[1]);
 
-  const vM = txt.match(/(MARUTI\s*SUZUKI[\s\S]*?VXI[^\n]*)/i);
-  if (vM) res.vehicle = cleanText(vM[1]);
+  const engCh = txt.match(/([A-Z0-9]{8,15})\s+(MA3[A-Z0-9]{14}|[A-Z0-9]{17})\s+([A-Z\s]{4,30}\s+(?:ALTO|SWIFT|BALENO|WAGON|DZIRE|BREZZA|ERTIGA|CELERIO|I10|I20|CRETA|VENUE|NEXON|TIAGO|PUNCH|CITY|AMAZE)[^\n\r]*?)(?:\s+(?:19|20)\d\d|\s+Limitations|\s+Page|\s+CNG|\s+PETROL|\s+DIESEL)/i);
+  if (engCh) {
+    res.engine_number = engCh[1].trim();
+    res.chassis_number = engCh[2].trim();
+    res.vehicle = cleanText(engCh[3]);
+  } else {
+    const vM = txt.match(/(MARUTI\s*SUZUKI[\s\S]*?VXI[^\n]*)/i);
+    if (vM) res.vehicle = cleanText(vM[1]);
 
-  const chM = txt.match(/([A-Z0-9]{10,14})\s*\n\s*(MA3[A-Z0-9]{14})/i);
-  if (chM) {
-    res.engine_number = chM[1].trim();
-    res.chassis_number = chM[2].trim();
+    const chM = txt.match(/([A-Z0-9]{10,14})[\s\n\r]+(MA3[A-Z0-9]{14}|[A-Z0-9]{17})/i);
+    if (chM) {
+      res.engine_number = chM[1].trim();
+      res.chassis_number = chM[2].trim();
+    }
   }
 
   res.hp_bank = 'None';
@@ -924,6 +938,17 @@ function extractPolicyData(txt, filename) {
   if (!res.vehicle_number || res.vehicle_number.length < 4) {
     res.vehicle_number = getRegFromFilename(filename);
   }
+
+  // Ensure insurance_type is clean and concise (prevent paragraph overflow)
+  let safeType = res.insurance_type || 'Motor Policy';
+  if (safeType.length > 35) {
+    if (/PACKAGE/i.test(safeType)) safeType = 'Package Policy';
+    else if (/OWN\s*DAMAGE/i.test(safeType)) safeType = 'Standalone OD Policy';
+    else if (/LIABILITY|THIRD\s*PARTY/i.test(safeType)) safeType = 'Liability Only Policy';
+    else if (/COMMERCIAL/i.test(safeType)) safeType = 'Commercial Policy';
+    else safeType = safeType.substring(0, 32).trim() + '...';
+  }
+  res.insurance_type = safeType;
 
   // Dual-casing representation for guaranteed compatibility
   return {
