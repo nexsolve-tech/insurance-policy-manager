@@ -2,6 +2,9 @@
 
 A responsive, multi-device web application and extraction pipeline designed for vehicle insurance brokers and MIS teams. The system automatically ingests policy schedules from diverse insurance company PDFs into a structured database, tracks policy renewals through urgency buckets and date range filters, provides instant WhatsApp CRM messaging, and supports two-way live editing with Google Sheets.
 
+**Live Multi-Device Access (GitHub Pages)**: [https://nexsolve-tech.github.io/insurance-policy-manager/](https://nexsolve-tech.github.io/insurance-policy-manager/)  
+*Accessible on any Mobile Phone, Tablet, Laptop, or Desktop PC with zero installation.*
+
 ---
 
 ## Key Features

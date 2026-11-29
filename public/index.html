@@ -578,7 +578,16 @@
     <span id="toastMsg">Action completed successfully</span>
   </div>
 
+  <!-- PDF.js Library for Universal Client-Side PDF Parsing on Any Device -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+  <!-- Universal Insurance Extraction Engine -->
+  <script src="./master_extractor.js"></script>
   <!-- Client Application Script -->
-  <script src="/app.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

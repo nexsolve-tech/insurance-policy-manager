@@ -1,5 +1,5 @@
-const fs = require('fs');
-const path = require('path');
+// Universal Insurance Policy Data Extractor
+// Dual environment support: Runs synchronously in Node.js and in any modern Web Browser
 
 function cleanText(txt) {
   if (!txt) return '';
@@ -965,6 +965,10 @@ function extractPolicyData(txt, filename) {
   };
 }
 
-module.exports = {
-  extractPolicyData
-};
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    extractPolicyData
+  };
+} else if (typeof window !== 'undefined') {
+  window.extractPolicyData = extractPolicyData;
+}
