@@ -588,11 +588,15 @@ function renderTable() {
       );
       const waLink = validPhone ? `https://wa.me/${validPhone}?text=${waText}` : null;
 
+      const startDateStr = p.Policy_Start_Date ? String(p.Policy_Start_Date).substring(0, 10) : '';
+      const odNetPrem = parseFloat(p.OD_Net_Premium) || 0;
+
       return `
         <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
           <td class="py-3 px-3.5 whitespace-nowrap">
             <div class="font-bold text-slate-900 dark:text-white uppercase tracking-wider">${escapeHtml(vehNo)}</div>
             <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(id)}</div>
+            ${p.Chassis_Number ? `<div class="text-[9px] text-slate-400 font-mono tracking-tight truncate max-w-[140px]" title="Chassis: ${escapeHtml(p.Chassis_Number)}">VIN: ${escapeHtml(p.Chassis_Number)}</div>` : ''}
           </td>
           <td class="py-3 px-3">
             <div class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(cust)}</div>
@@ -601,10 +605,12 @@ function renderTable() {
             </div>
           </td>
           <td class="py-3 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
-            ${escapeHtml(polNo)}
+            <div class="font-semibold">${escapeHtml(polNo)}</div>
+            ${p.Insurance_Type ? `<div class="text-[10px] font-sans text-slate-400 truncate max-w-[150px]" title="${escapeHtml(p.Insurance_Type)}">${escapeHtml(p.Insurance_Type)}</div>` : ''}
           </td>
-          <td class="py-3 px-3 text-slate-700 dark:text-slate-300 max-w-[180px] truncate" title="${escapeHtml(veh)}">
-            ${escapeHtml(veh)}
+          <td class="py-3 px-3 text-slate-700 dark:text-slate-300 max-w-[180px]" title="${escapeHtml(veh)}">
+            <div class="truncate font-medium">${escapeHtml(veh)}</div>
+            ${p.Engine_Number ? `<div class="text-[9px] text-slate-400 font-mono tracking-tight truncate" title="Engine: ${escapeHtml(p.Engine_Number)}">Eng: ${escapeHtml(p.Engine_Number)}</div>` : ''}
           </td>
           <td class="py-3 px-3 max-w-[150px] truncate">
             ${hpBadge}
@@ -613,10 +619,12 @@ function renderTable() {
             ${escapeHtml(comp)}
           </td>
           <td class="py-3 px-3 whitespace-nowrap ${urgencyClass}">
-            ${endDateStr}
+            <div class="font-semibold">${endDateStr}</div>
+            ${startDateStr ? `<div class="text-[9px] font-normal text-slate-400">Start: ${startDateStr}</div>` : ''}
           </td>
-          <td class="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">
-            ₹ ${gross.toLocaleString('en-IN')}
+          <td class="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+            <div>₹ ${gross.toLocaleString('en-IN')}</div>
+            ${odNetPrem > 0 ? `<div class="text-[9px] font-normal text-slate-400">OD: ₹ ${odNetPrem.toLocaleString('en-IN')}</div>` : ''}
           </td>
           <td class="py-3 px-3 whitespace-nowrap">
             ${statusBadge}
@@ -885,57 +893,121 @@ function renderParsedCards() {
   list.innerHTML = state.parsedUploads.map((item, idx) => {
     return `
       <div class="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-3">
-        <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
+        <!-- Top Title Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-700">
           <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
             <i data-lucide="file-check" class="w-4 h-4 text-brand-600"></i>
             <span>${escapeHtml(item.file || item.PDF_Filename || 'Document')}</span>
           </div>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
-            ${escapeHtml(item.Insurance_Company || item.insurance_company || 'Detected')}
-          </span>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div>
-            <span class="text-[10px] text-slate-400 block">Vehicle Reg</span>
-            <input type="text" value="${escapeHtml(item.Vehicle_Number || item.vehicle_number || '')}" onchange="state.parsedUploads[${idx}].Vehicle_Number = this.value"
-              class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded uppercase font-semibold" />
-          </div>
-          <div>
-            <span class="text-[10px] text-slate-400 block">Customer Name</span>
-            <input type="text" value="${escapeHtml(item.Customer_Name || item.customer_name || '')}" onchange="state.parsedUploads[${idx}].Customer_Name = this.value"
-              class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
-          </div>
-          <div>
-            <span class="text-[10px] text-slate-400 block">Mobile No</span>
-            <input type="text" value="${escapeHtml(item.Mobile_Number || item.mobile_number || '')}" onchange="state.parsedUploads[${idx}].Mobile_Number = this.value"
-              class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
-          </div>
-          <div>
-            <span class="text-[10px] text-slate-400 block">Policy Number</span>
-            <input type="text" value="${escapeHtml(item.Policy_Number || item.policy_number || '')}" onchange="state.parsedUploads[${idx}].Policy_Number = this.value"
-              class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-mono" />
-          </div>
-          <div>
-            <span class="text-[10px] text-slate-400 block">Expiry Date</span>
-            <input type="date" value="${item.Policy_End_Date ? String(item.Policy_End_Date).substring(0, 10) : ''}" onchange="state.parsedUploads[${idx}].Policy_End_Date = this.value"
-              class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
-          </div>
-          <div>
-            <span class="text-[10px] text-slate-400 block">HP Bank</span>
-            <input type="text" value="${escapeHtml(item.HP_Bank || item.hp_bank || 'None')}" onchange="state.parsedUploads[${idx}].HP_Bank = this.value"
-              class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
-          </div>
-          <div>
-            <span class="text-[10px] text-slate-400 block">Gross Prem (₹)</span>
-            <input type="number" step="0.01" value="${item.Premium || item.premium || 0}" onchange="state.parsedUploads[${idx}].Premium = parseFloat(this.value)"
-              class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-semibold" />
-          </div>
-          <div>
-            <span class="text-[10px] text-slate-400 block">OD / Net Prem (₹)</span>
-            <input type="number" step="0.01" value="${item.OD_Net_Premium || item.od_net_premium || 0}" onchange="state.parsedUploads[${idx}].OD_Net_Premium = parseFloat(this.value)"
-              class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
+              ${escapeHtml(item.Insurance_Company || item.insurance_company || 'Detected Insurer')}
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300">
+              ${escapeHtml(item.Insurance_Type || item.insurance_type || 'Motor Policy')}
+            </span>
           </div>
         </div>
+
+        <!-- Section 1: Customer & Policy Identifiers -->
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">1. Customer & Policy Info</span>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Vehicle Reg</span>
+              <input type="text" value="${escapeHtml(item.Vehicle_Number || item.vehicle_number || '')}" 
+                onchange="state.parsedUploads[${idx}].Vehicle_Number = this.value; state.parsedUploads[${idx}].vehicle_number = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded uppercase font-bold text-brand-600 dark:text-brand-400" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Customer Name</span>
+              <input type="text" value="${escapeHtml(item.Customer_Name || item.customer_name || '')}" 
+                onchange="state.parsedUploads[${idx}].Customer_Name = this.value; state.parsedUploads[${idx}].customer_name = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-medium" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Mobile No</span>
+              <input type="text" value="${escapeHtml(item.Mobile_Number || item.mobile_number || '')}" 
+                onchange="state.parsedUploads[${idx}].Mobile_Number = this.value; state.parsedUploads[${idx}].mobile_number = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Policy Number</span>
+              <input type="text" value="${escapeHtml(item.Policy_Number || item.policy_number || '')}" 
+                onchange="state.parsedUploads[${idx}].Policy_Number = this.value; state.parsedUploads[${idx}].policy_number = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-mono" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Technical Specifications & Asset Info -->
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">2. Vehicle & Asset Details</span>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Vehicle (Make / Model / Variant)</span>
+              <input type="text" value="${escapeHtml(item.Vehicle || item.vehicle || '')}" 
+                onchange="state.parsedUploads[${idx}].Vehicle = this.value; state.parsedUploads[${idx}].vehicle = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Chassis Number (VIN)</span>
+              <input type="text" value="${escapeHtml(item.Chassis_Number || item.chassis_number || '')}" 
+                onchange="state.parsedUploads[${idx}].Chassis_Number = this.value; state.parsedUploads[${idx}].chassis_number = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-mono uppercase" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Engine Number</span>
+              <input type="text" value="${escapeHtml(item.Engine_Number || item.engine_number || '')}" 
+                onchange="state.parsedUploads[${idx}].Engine_Number = this.value; state.parsedUploads[${idx}].engine_number = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-mono uppercase" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">HP Bank (Hypothecation)</span>
+              <input type="text" value="${escapeHtml(item.HP_Bank || item.hp_bank || 'None')}" 
+                onchange="state.parsedUploads[${idx}].HP_Bank = this.value; state.parsedUploads[${idx}].hp_bank = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Policy Schedule & Financials -->
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">3. Policy Dates & Financials</span>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Policy Start Date</span>
+              <input type="date" value="${item.Policy_Start_Date || item.policy_start_date ? String(item.Policy_Start_Date || item.policy_start_date).substring(0, 10) : ''}" 
+                onchange="state.parsedUploads[${idx}].Policy_Start_Date = this.value; state.parsedUploads[${idx}].policy_start_date = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Policy Expiry Date</span>
+              <input type="date" value="${item.Policy_End_Date || item.policy_end_date ? String(item.Policy_End_Date || item.policy_end_date).substring(0, 10) : ''}" 
+                onchange="state.parsedUploads[${idx}].Policy_End_Date = this.value; state.parsedUploads[${idx}].policy_end_date = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-semibold text-rose-600 dark:text-rose-400" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Issue / Invoice Date</span>
+              <input type="date" value="${item.Date || item.issue_date || item.date ? String(item.Date || item.issue_date || item.date).substring(0, 10) : ''}" 
+                onchange="state.parsedUploads[${idx}].Date = this.value; state.parsedUploads[${idx}].issue_date = this.value;"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Gross Prem (₹)</span>
+              <input type="number" step="0.01" value="${item.Premium !== undefined ? item.Premium : (item.premium || 0)}" 
+                onchange="state.parsedUploads[${idx}].Premium = parseFloat(this.value); state.parsedUploads[${idx}].premium = parseFloat(this.value);"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-bold text-slate-900 dark:text-white" />
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 block">OD / Net Prem (₹)</span>
+              <input type="number" step="0.01" value="${item.OD_Net_Premium !== undefined ? item.OD_Net_Premium : (item.od_net_premium || 0)}" 
+                onchange="state.parsedUploads[${idx}].OD_Net_Premium = parseFloat(this.value); state.parsedUploads[${idx}].od_net_premium = parseFloat(this.value);"
+                class="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded font-semibold" />
+            </div>
+          </div>
+        </div>
+
       </div>
     `;
   }).join('');
