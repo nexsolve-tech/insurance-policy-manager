@@ -4,3 +4,7 @@ node_modules/
 debug_extracted/
 *.log
 Thumbs.db
+uploads/
+inspect_*.js
+*.pdf
+*.PDF

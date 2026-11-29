@@ -23,24 +23,24 @@ const state = {
 function normalizePolicy(p) {
   if (!p) return {};
   return {
-    Policy_ID: String(p.Policy_ID !== undefined && p.Policy_ID !== null ? p.Policy_ID : '').trim(),
-    Customer_Name: String(p.Customer_Name !== undefined && p.Customer_Name !== null ? p.Customer_Name : '').trim(),
-    Mobile_Number: String(p.Mobile_Number !== undefined && p.Mobile_Number !== null ? p.Mobile_Number : '').trim(),
-    Vehicle_Number: String(p.Vehicle_Number !== undefined && p.Vehicle_Number !== null ? p.Vehicle_Number : '').trim(),
-    Vehicle: String(p.Vehicle !== undefined && p.Vehicle !== null ? p.Vehicle : '').trim(),
-    Policy_Number: String(p.Policy_Number !== undefined && p.Policy_Number !== null ? p.Policy_Number : '').trim(),
-    Chassis_Number: String(p.Chassis_Number !== undefined && p.Chassis_Number !== null ? p.Chassis_Number : '').trim(),
-    Engine_Number: String(p.Engine_Number !== undefined && p.Engine_Number !== null ? p.Engine_Number : '').trim(),
-    HP_Bank: String(p.HP_Bank !== undefined && p.HP_Bank !== null ? p.HP_Bank : 'None').trim() || 'None',
-    Insurance_Type: String(p.Insurance_Type !== undefined && p.Insurance_Type !== null ? p.Insurance_Type : '').trim(),
-    Insurance_Company: String(p.Insurance_Company !== undefined && p.Insurance_Company !== null ? p.Insurance_Company : '').trim(),
-    Policy_Start_Date: p.Policy_Start_Date ? String(p.Policy_Start_Date).substring(0, 10) : '',
-    Policy_End_Date: p.Policy_End_Date ? String(p.Policy_End_Date).substring(0, 10) : '',
-    Date: p.Date ? String(p.Date).substring(0, 10) : '',
-    OD_Net_Premium: parseFloat(p.OD_Net_Premium) || 0,
-    Premium: parseFloat(p.Premium) || 0,
-    Renewal_Status: String(p.Renewal_Status || 'Active').trim(),
-    PDF_Filename: String(p.PDF_Filename || '').trim()
+    Policy_ID: String(p.Policy_ID || p.policy_id || '').trim(),
+    Customer_Name: String(p.Customer_Name !== undefined && p.Customer_Name !== null ? p.Customer_Name : (p.customer_name || '')).trim(),
+    Mobile_Number: String(p.Mobile_Number !== undefined && p.Mobile_Number !== null ? p.Mobile_Number : (p.mobile_number || '')).trim(),
+    Vehicle_Number: String(p.Vehicle_Number !== undefined && p.Vehicle_Number !== null ? p.Vehicle_Number : (p.vehicle_number || '')).trim(),
+    Vehicle: String(p.Vehicle !== undefined && p.Vehicle !== null ? p.Vehicle : (p.vehicle || '')).trim(),
+    Policy_Number: String(p.Policy_Number !== undefined && p.Policy_Number !== null ? p.Policy_Number : (p.policy_number || '')).trim(),
+    Chassis_Number: String(p.Chassis_Number !== undefined && p.Chassis_Number !== null ? p.Chassis_Number : (p.chassis_number || '')).trim(),
+    Engine_Number: String(p.Engine_Number !== undefined && p.Engine_Number !== null ? p.Engine_Number : (p.engine_number || '')).trim(),
+    HP_Bank: String(p.HP_Bank !== undefined && p.HP_Bank !== null ? p.HP_Bank : (p.hp_bank || 'None')).trim() || 'None',
+    Insurance_Type: String(p.Insurance_Type !== undefined && p.Insurance_Type !== null ? p.Insurance_Type : (p.insurance_type || '')).trim(),
+    Insurance_Company: String(p.Insurance_Company !== undefined && p.Insurance_Company !== null ? p.Insurance_Company : (p.insurance_company || '')).trim(),
+    Policy_Start_Date: p.Policy_Start_Date || p.policy_start_date ? String(p.Policy_Start_Date || p.policy_start_date).substring(0, 10) : '',
+    Policy_End_Date: p.Policy_End_Date || p.policy_end_date ? String(p.Policy_End_Date || p.policy_end_date).substring(0, 10) : '',
+    Date: p.Date || p.issue_date || p.date ? String(p.Date || p.issue_date || p.date).substring(0, 10) : '',
+    OD_Net_Premium: parseFloat(p.OD_Net_Premium !== undefined && p.OD_Net_Premium !== null ? p.OD_Net_Premium : p.od_net_premium) || 0,
+    Premium: parseFloat(p.Premium !== undefined && p.Premium !== null ? p.Premium : p.premium) || 0,
+    Renewal_Status: String(p.Renewal_Status || p.renewal_status || 'Active').trim(),
+    PDF_Filename: String(p.PDF_Filename || p.file || p.filename || '').trim()
   };
 }
 
@@ -949,10 +949,11 @@ async function commitAllParsedPolicies() {
   btn.textContent = 'Saving to Google Sheet...';
 
   try {
+    const payloads = state.parsedUploads.map(normalizePolicy);
     const res = await fetch('/api/policies', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state.parsedUploads)
+      body: JSON.stringify(payloads)
     });
     const result = await res.json();
 
