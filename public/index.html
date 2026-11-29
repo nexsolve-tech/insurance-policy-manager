@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoSure | Vehicle Insurance & Renewal Management</title>
+  <!-- Tailwind CSS via CDN with dark mode support -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .dark ::-webkit-scrollbar-thumb { background: #334155; }
+    .glass { backdrop-filter: blur(8px); }
+  </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
+
+  <!-- ========================================================================= -->
+  <!-- 1. LOGIN SCREEN -->
+  <!-- ========================================================================= -->
+  <div id="loginSection" class="min-h-full flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full space-y-8 bg-white dark:bg-slate-900 p-8 rounded-2xl shadow-xl border border-slate-200/80 dark:border-slate-800">
+      <div class="text-center">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-emerald-400 text-white shadow-lg shadow-brand-500/30 mb-4">
+          <i data-lucide="shield-check" class="w-9 h-9"></i>
+        </div>
+        <h2 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">AutoSure MIS</h2>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Smart Vehicle Insurance & Renewal Portal</p>
+      </div>
+
+      <div id="loginAlert" class="hidden p-3 rounded-lg text-sm bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-400 border border-red-200 dark:border-red-900/50"></div>
+
+      <form id="loginForm" class="mt-8 space-y-5">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">Email Address</label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <i data-lucide="mail" class="w-4 h-4"></i>
+            </div>
+            <input id="loginEmail" type="email" required value="admin@autosure.com"
+              class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:focus:ring-brand-400 transition" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">Password</label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <i data-lucide="lock" class="w-4 h-4"></i>
+            </div>
+            <input id="loginPassword" type="password" required value="admin123"
+              class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:focus:ring-brand-400 transition" />
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" id="loginBtn"
+            class="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl shadow-md text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 transition active:scale-[0.99]">
+            <span>Sign In to Dashboard</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 text-xs text-slate-500 dark:text-slate-400 space-y-1">
+          <div class="font-medium text-slate-700 dark:text-slate-300">Quick Demo Accounts:</div>
+          <div class="flex justify-between"><span>Admin: <code class="text-brand-600 dark:text-brand-400">admin@autosure.com</code></span> <span>Pass: <code class="text-slate-600 dark:text-slate-300">admin123</code></span></div>
+          <div class="flex justify-between"><span>Agent: <code class="text-brand-600 dark:text-brand-400">agent@autosure.com</code></span> <span>Pass: <code class="text-slate-600 dark:text-slate-300">agent123</code></span></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 2. MAIN APPLICATION SHELL -->
+  <!-- ========================================================================= -->
+  <div id="appSection" class="hidden min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 glass border-b border-slate-200 dark:border-slate-800 transition-colors">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16 gap-4">
+          
+          <!-- Logo & Brand -->
+          <div class="flex items-center gap-3">
+            <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-emerald-400 text-white shadow-md shadow-brand-500/20">
+              <i data-lucide="shield" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="text-lg font-bold text-slate-900 dark:text-white tracking-tight">AutoSure</span>
+              <span class="hidden sm:inline-block ml-1.5 px-2 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 rounded-full">v2.1 Google Sheets Live</span>
+            </div>
+          </div>
+
+          <!-- Global Search -->
+          <div class="flex-1 max-w-md hidden md:block">
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <i data-lucide="search" class="w-4 h-4"></i>
+              </div>
+              <input type="text" id="globalSearchInput" placeholder="Quick search Vehicle No, Policy, Customer, Mobile..."
+                class="w-full pl-9 pr-4 py-1.5 bg-slate-100 dark:bg-slate-800/80 border border-transparent focus:border-brand-500 rounded-xl text-sm focus:outline-none focus:bg-white dark:focus:bg-slate-800 transition placeholder-slate-400" />
+            </div>
+          </div>
+
+          <!-- Controls: Theme Toggle & User Info -->
+          <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Theme Toggle Button -->
+            <button id="themeToggleBtn" title="Toggle Dark/Light Mode"
+              class="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <i data-lucide="sun" id="sunIcon" class="w-5 h-5 hidden"></i>
+              <i data-lucide="moon" id="moonIcon" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Sync with Google Sheet Button -->
+            <button id="syncSheetBtn" title="Refresh from Google Sheet"
+              class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition">
+              <i data-lucide="refresh-cw" id="syncIcon" class="w-3.5 h-3.5"></i>
+              <span>Sync</span>
+            </button>
+
+            <!-- User dropdown -->
+            <div class="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
+              <div class="hidden text-right lg:block">
+                <div id="userFullName" class="text-xs font-semibold text-slate-800 dark:text-slate-200">Admin User</div>
+                <div id="userRoleBadge" class="text-[10px] text-brand-600 dark:text-brand-400 font-medium">Administrator</div>
+              </div>
+              <button id="logoutBtn" title="Log Out"
+                class="p-2 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/40 transition">
+                <i data-lucide="log-out" class="w-5 h-5"></i>
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+      <!-- Navigation Tabs & Actions Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
+        
+        <!-- Navigation Pill Tabs -->
+        <div class="flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800/80 rounded-xl max-w-fit">
+          <button id="tabDashboard" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm flex items-center gap-1.5">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>
+            <span>Dashboard</span>
+          </button>
+          <button id="tabPolicies" class="px-3.5 py-1.5 text-xs font-medium rounded-lg transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
+            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+            <span>All Policies</span>
+          </button>
+          <button id="tabRenewals" class="px-3.5 py-1.5 text-xs font-medium rounded-lg transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
+            <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+            <span>Renewal Tracker</span>
+            <span id="urgentBadge" class="hidden px-1.5 py-0.2 text-[9px] font-bold bg-amber-500 text-white rounded-full">0</span>
+          </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2">
+          <button id="openUploadBtn"
+            class="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm hover:shadow transition active:scale-[0.98]">
+            <i data-lucide="file-up" class="w-4 h-4"></i>
+            <span>Import Policy PDF</span>
+          </button>
+
+          <button id="exportCsvBtn" title="Download Filtered CSV"
+            class="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Export CSV</span>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- TOP KPI METRIC CARDS -->
+      <!-- ===================================================================== -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+        
+        <!-- Total Active -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Policies</div>
+            <div id="statTotal" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">--</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+            <i data-lucide="files" class="w-5 h-5"></i>
+          </div>
+        </div>
+
+        <!-- Expiring in 7 Days -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Due in 7 Days</div>
+            <div id="statDue7" class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">--</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
+            <i data-lucide="clock" class="w-5 h-5"></i>
+          </div>
+        </div>
+
+        <!-- Expiring in 30 Days -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Due in 30 Days</div>
+            <div id="statDue30" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">--</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <i data-lucide="calendar" class="w-5 h-5"></i>
+          </div>
+        </div>
+
+        <!-- Expired / Lapsed -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">Expired / Lapsed</div>
+            <div id="statExpired" class="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">--</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+          </div>
+        </div>
+
+        <!-- Total Premium Booked -->
+        <div class="col-span-2 lg:col-span-1 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Gross Premium</div>
+            <div id="statGrossPrem" class="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">₹ 0</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+            <i data-lucide="indian-rupee" class="w-5 h-5"></i>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- ACTIONABLE BUCKETS & FILTERS BAR -->
+      <!-- ===================================================================== -->
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3.5">
+        
+        <!-- Row 1: Actionable Urgency Buckets -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1 flex items-center gap-1">
+            <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+            <span>Buckets:</span>
+          </span>
+          <button data-bucket="ALL" class="bucket-btn px-3 py-1.5 text-xs font-medium rounded-xl border border-transparent bg-brand-600 text-white shadow-sm transition">All</button>
+          <button data-bucket="EXPIRED" class="bucket-btn px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-rose-400 transition flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span> Expired
+          </button>
+          <button data-bucket="7D" class="bucket-btn px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-400 transition flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span> Next 7 Days
+          </button>
+          <button data-bucket="15D" class="bucket-btn px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-yellow-400 transition flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-yellow-500"></span> 15 Days
+          </button>
+          <button data-bucket="30D" class="bucket-btn px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-indigo-400 transition flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span> 30 Days
+          </button>
+          <button data-bucket="60D" class="bucket-btn px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-400 transition flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 60 Days
+          </button>
+        </div>
+
+        <!-- Row 2: Custom Date Range & Dropdown Filters -->
+        <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+          
+          <!-- Custom Date Range Filter -->
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
+              <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>
+              <span>Custom Expiry Range:</span>
+            </span>
+            <input type="date" id="filterStartDate"
+              class="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs focus:ring-1 focus:ring-brand-500" />
+            <span class="text-slate-400">to</span>
+            <input type="date" id="filterEndDate"
+              class="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs focus:ring-1 focus:ring-brand-500" />
+            <button id="applyDateRangeBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-lg font-medium transition">Apply</button>
+            <button id="clearDateRangeBtn" class="px-2 py-1.5 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 font-medium">Clear</button>
+          </div>
+
+          <!-- Company Filter Dropdown -->
+          <div class="flex items-center gap-2">
+            <select id="companyFilterSelect"
+              class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:ring-1 focus:ring-brand-500">
+              <option value="ALL">All Insurance Companies</option>
+              <option value="Digit">Go Digit</option>
+              <option value="Tata AIG">Tata AIG</option>
+              <option value="ICICI">ICICI Lombard</option>
+              <option value="HDFC">HDFC ERGO</option>
+              <option value="Zuno">Zuno (Edelweiss)</option>
+              <option value="Bajaj">Bajaj Allianz</option>
+            </select>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- DATA GRID / POLICIES LIST -->
+      <!-- ===================================================================== -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+        
+        <!-- Table Header Stats -->
+        <div class="p-4 bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div class="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+            <span>Policies Matching Filter:</span>
+            <span id="filteredCountBadge" class="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold">11</span>
+          </div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">
+            Click <strong>Edit</strong> on any row to update phone numbers, details, or bank info.
+          </div>
+        </div>
+
+        <!-- Desktop Table View -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100/70 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 uppercase tracking-wider font-semibold border-b border-slate-200 dark:border-slate-800">
+                <th class="py-3 px-3.5">ID / Vehicle No</th>
+                <th class="py-3 px-3">Customer & Contact</th>
+                <th class="py-3 px-3">Policy Number</th>
+                <th class="py-3 px-3">Vehicle / Model</th>
+                <th class="py-3 px-3">HP Bank</th>
+                <th class="py-3 px-3">Company</th>
+                <th class="py-3 px-3">Expiry Date</th>
+                <th class="py-3 px-3">Gross Prem</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="policiesTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+              <!-- Rendered dynamically -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty state placeholder -->
+        <div id="noRecordsState" class="hidden py-12 text-center text-slate-400 dark:text-slate-500">
+          <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 stroke-1"></i>
+          <p class="text-sm font-medium">No policies found matching the selected filter criteria.</p>
+        </div>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 3. EDIT POLICY MODAL (UPDATES GOOGLE SHEET DIRECTLY) -->
+  <!-- ========================================================================= -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+      
+      <!-- Modal Header -->
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="edit-3" class="w-4 h-4 text-brand-600"></i>
+            <span>Edit Policy & Client Details</span>
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Updates are saved directly to Google Sheet in real time.</p>
+        </div>
+        <button id="closeEditModalBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body (Form) -->
+      <form id="editPolicyForm" class="p-6 overflow-y-auto space-y-4 flex-1 text-xs">
+        <input type="hidden" id="editPolicyId" />
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Customer Name</label>
+            <input type="text" id="editCustomerName" required
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Mobile Number <span class="text-brand-600 dark:text-brand-400 font-normal">(Unmask if masked)</span>
+            </label>
+            <input type="text" id="editMobileNumber" required placeholder="e.g. 9825012345"
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Vehicle Registration No.</label>
+            <input type="text" id="editVehicleNumber" required
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500 uppercase" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Vehicle (Make / Model / Variant)</label>
+            <input type="text" id="editVehicle"
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Policy Number</label>
+            <input type="text" id="editPolicyNumber" required
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Insurance Company</label>
+            <input type="text" id="editInsuranceCompany" required
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Chassis Number</label>
+            <input type="text" id="editChassisNumber"
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Engine Number</label>
+            <input type="text" id="editEngineNumber"
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">HP Bank (Hypothecation)</label>
+            <input type="text" id="editHpBank" placeholder="e.g. HDFC Bank Ltd or None"
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Insurance Type</label>
+            <input type="text" id="editInsuranceType"
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Policy Start Date</label>
+            <input type="date" id="editStartDate"
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Policy Expiry Date</label>
+            <input type="date" id="editEndDate" required
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">OD / Net Premium (₹)</label>
+            <input type="number" step="0.01" id="editOdNetPremium"
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Gross Final Premium (₹)</label>
+            <input type="number" step="0.01" id="editGrossPremium" required
+              class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-1 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
+          <button type="button" id="cancelEditBtn" class="px-4 py-2 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 font-medium">Cancel</button>
+          <button type="submit" id="saveEditBtn" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-semibold shadow-sm flex items-center gap-1.5">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Save to Google Sheet</span>
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 4. PDF INGESTION & SIDE-BY-SIDE REVIEW MODAL -->
+  <!-- ========================================================================= -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
+      
+      <!-- Header -->
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-brand-600"></i>
+            <span>Intelligent PDF Policy Ingestion Studio</span>
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Upload any insurance PDF. The parser auto-detects provider and extracts the 15 core fields.</p>
+        </div>
+        <button id="closeUploadModalBtn" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Drag and Drop Dropzone -->
+      <div class="p-6 overflow-y-auto space-y-5 flex-1">
+        
+        <div id="dropzone"
+          class="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-brand-500 dark:hover:border-brand-400 bg-slate-50 dark:bg-slate-800/40 rounded-2xl p-8 text-center cursor-pointer transition">
+          <input type="file" id="pdfFileInput" accept=".pdf" multiple class="hidden" />
+          <div class="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-400 mx-auto flex items-center justify-center mb-3">
+            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+          </div>
+          <div class="text-sm font-semibold text-slate-800 dark:text-slate-200">Drag & Drop policy PDFs here, or click to browse</div>
+          <div class="text-xs text-slate-400 mt-1">Supports Go Digit, Tata AIG, ICICI Lombard, HDFC ERGO, Zuno, Bajaj Allianz & new formats</div>
+        </div>
+
+        <div id="uploadProgress" class="hidden text-center py-4 space-y-2">
+          <i data-lucide="loader-2" class="w-8 h-8 text-brand-600 animate-spin mx-auto"></i>
+          <p class="text-xs text-slate-600 dark:text-slate-400 font-medium">Extracting fields with master parser engine...</p>
+        </div>
+
+        <!-- Parsed Results Review Container -->
+        <div id="parsedResultsContainer" class="hidden space-y-4">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Extracted Policies Ready for Review:</div>
+          <div id="parsedCardsList" class="space-y-3"></div>
+        </div>
+
+      </div>
+
+      <!-- Footer -->
+      <div id="uploadModalFooter" class="hidden p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
+        <span id="readyToCommitCount" class="text-xs text-slate-600 dark:text-slate-400 font-medium">0 policies ready</span>
+        <button id="commitAllBtn" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-semibold shadow-sm flex items-center gap-1.5">
+          <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+          <span>Save All to Google Sheet</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold flex items-center gap-2 transition transform duration-300">
+    <i data-lucide="check-circle" id="toastIcon" class="w-4 h-4"></i>
+    <span id="toastMsg">Action completed successfully</span>
+  </div>
+
+  <!-- Client Application Script -->
+  <script src="/app.js"></script>
+</body>
+</html>

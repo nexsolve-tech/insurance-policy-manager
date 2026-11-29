@@ -1,17 +1,6 @@
 /**
- * Google Apps Script Web App for Insurance Policy Database
- * 
- * Instructions:
- * 1. Open your Google Sheet: https://docs.google.com/spreadsheets/d/1d4T9ns4-3lbv9QXTxUL3QSTgkmdWYs0kxnxBXS61BxQ/edit
- * 2. Click Extensions > Apps Script
- * 3. Replace any existing code with this file
- * 4. Click Deploy > New deployment
- * 5. Select type: "Web app"
- * 6. Configuration:
- *    - Description: "Insurance Policy API"
- *    - Execute as: "Me"
- *    - Who has access: "Anyone"
- * 7. Click Deploy, Authorize access, and copy the Web App URL!
+ * Google Apps Script Web App for Insurance Policy Database (v2.0)
+ * Features: Complete CRUD (Insert, Read, Update by Policy_ID, Delete)
  */
 
 function setupSheetTabs() {
@@ -42,11 +31,12 @@ function setupSheetTabs() {
     'Premium',
     'Renewal_Status',
     'PDF_Filename',
-    'Created_At'
+    'Created_At',
+    'Updated_At'
   ];
   
   masterSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  masterSheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#E8F0FE');
+  masterSheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#1E293B').setFontColor('#FFFFFF');
   masterSheet.setFrozenRows(1);
   
   // 2. Renewal_Followups Tab
@@ -69,11 +59,28 @@ function setupSheetTabs() {
   ];
   
   followSheet.getRange(1, 1, 1, followHeaders.length).setValues([followHeaders]);
-  followSheet.getRange(1, 1, 1, followHeaders.length).setFontWeight('bold').setBackground('#E8F0FE');
+  followSheet.getRange(1, 1, 1, followHeaders.length).setFontWeight('bold').setBackground('#1E293B').setFontColor('#FFFFFF');
   followSheet.setFrozenRows(1);
 }
 
+function calculateRenewalStatus(policyEndDateStr) {
+  if (!policyEndDateStr) return 'Active';
+  var endDate = new Date(policyEndDateStr);
+  if (isNaN(endDate.getTime())) return 'Active';
+  var today = new Date();
+  var diffDays = Math.ceil((endDate - today) / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) return 'Expired';
+  if (diffDays <= 7) return 'Expiring_7D';
+  if (diffDays <= 15) return 'Expiring_15D';
+  if (diffDays <= 30) return 'Expiring_30D';
+  if (diffDays <= 60) return 'Expiring_60D';
+  return 'Active';
+}
+
 function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName('Policies_Master');
@@ -83,48 +90,113 @@ function doPost(e) {
     }
     
     var data = JSON.parse(e.postData.contents);
-    var policies = Array.isArray(data) ? data : [data];
-    
-    var rows = [];
     var now = new Date().toISOString();
     
-    for (var i = 0; i < policies.length; i++) {
-      var p = policies[i];
-      var id = Utilities.getUuid();
+    // ACTION: UPDATE by Policy_ID
+    if (data.action === 'update' && data.policy && data.policy.Policy_ID) {
+      var targetId = String(data.policy.Policy_ID).trim();
+      var values = sheet.getDataRange().getValues();
+      var rowIndex = -1;
       
-      // Calculate renewal status based on policy end date
-      var renewalStatus = 'Active';
-      if (p.policy_end_date) {
-        var endDate = new Date(p.policy_end_date);
-        var today = new Date();
-        var diffDays = Math.ceil((endDate - today) / (1000 * 60 * 60 * 24));
-        if (diffDays < 0) renewalStatus = 'Expired';
-        else if (diffDays <= 7) renewalStatus = 'Expiring_7D';
-        else if (diffDays <= 15) renewalStatus = 'Expiring_15D';
-        else if (diffDays <= 30) renewalStatus = 'Expiring_30D';
-        else if (diffDays <= 60) renewalStatus = 'Expiring_60D';
+      for (var r = 1; r < values.length; r++) {
+        if (String(values[r][0]).trim() === targetId) {
+          rowIndex = r + 1; // 1-indexed for Sheet API
+          break;
+        }
       }
       
+      if (rowIndex === -1) {
+        return ContentService.createTextOutput(JSON.stringify({
+          success: false,
+          error: 'Policy_ID not found: ' + targetId
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+      
+      var p = data.policy;
+      var status = calculateRenewalStatus(p.Policy_End_Date || p.policy_end_date);
+      
+      var updateRow = [
+        targetId,
+        p.Date || p.issue_date || '',
+        p.Customer_Name || p.customer_name || '',
+        p.Mobile_Number || p.mobile_number || '',
+        p.Policy_Number || p.policy_number || '',
+        p.Vehicle_Number || p.vehicle_number || '',
+        p.Vehicle || p.vehicle || '',
+        p.Chassis_Number || p.chassis_number || '',
+        p.Engine_Number || p.engine_number || '',
+        p.HP_Bank || p.hp_bank || 'None',
+        p.Insurance_Type || p.insurance_type || '',
+        p.Insurance_Company || p.insurance_company || '',
+        p.Policy_Start_Date || p.policy_start_date || '',
+        p.Policy_End_Date || p.policy_end_date || '',
+        p.OD_Net_Premium || p.od_net_premium || 0,
+        p.Premium || p.premium || 0,
+        p.Renewal_Status || status,
+        p.PDF_Filename || p.file || '',
+        p.Created_At || values[rowIndex - 1][18] || now,
+        now // Updated_At
+      ];
+      
+      sheet.getRange(rowIndex, 1, 1, updateRow.length).setValues([updateRow]);
+      
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        action: 'updated',
+        policyId: targetId
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    
+    // ACTION: DELETE by Policy_ID
+    if (data.action === 'delete' && data.policyId) {
+      var delId = String(data.policyId).trim();
+      var vals = sheet.getDataRange().getValues();
+      for (var d = 1; d < vals.length; d++) {
+        if (String(vals[d][0]).trim() === delId) {
+          sheet.deleteRow(d + 1);
+          return ContentService.createTextOutput(JSON.stringify({
+            success: true,
+            action: 'deleted',
+            policyId: delId
+          })).setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        error: 'Policy_ID not found for deletion'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    
+    // ACTION: INSERT (Single or Batch)
+    var policies = Array.isArray(data) ? data : (data.policies ? data.policies : [data]);
+    var rows = [];
+    
+    for (var i = 0; i < policies.length; i++) {
+      var item = policies[i];
+      var pid = item.Policy_ID || item.policy_id || ('POL-' + Utilities.getUuid().substring(0, 8).toUpperCase());
+      var rStatus = item.Renewal_Status || calculateRenewalStatus(item.Policy_End_Date || item.policy_end_date);
+      
       rows.push([
-        id,
-        p.issue_date || '',
-        p.customer_name || '',
-        p.mobile_number || '',
-        p.policy_number || '',
-        p.vehicle_number || '',
-        p.vehicle || '',
-        p.chassis_number || '',
-        p.engine_number || '',
-        p.hp_bank || 'None',
-        p.insurance_type || '',
-        p.insurance_company || '',
-        p.policy_start_date || '',
-        p.policy_end_date || '',
-        p.od_net_premium || 0,
-        p.premium || 0,
-        renewalStatus,
-        p.file || '',
-        now
+        pid,
+        item.Date || item.issue_date || '',
+        item.Customer_Name || item.customer_name || '',
+        item.Mobile_Number || item.mobile_number || '',
+        item.Policy_Number || item.policy_number || '',
+        item.Vehicle_Number || item.vehicle_number || '',
+        item.Vehicle || item.vehicle || '',
+        item.Chassis_Number || item.chassis_number || '',
+        item.Engine_Number || item.engine_number || '',
+        item.HP_Bank || item.hp_bank || 'None',
+        item.Insurance_Type || item.insurance_type || '',
+        item.Insurance_Company || item.insurance_company || '',
+        item.Policy_Start_Date || item.policy_start_date || '',
+        item.Policy_End_Date || item.policy_end_date || '',
+        item.OD_Net_Premium || item.od_net_premium || 0,
+        item.Premium || item.premium || 0,
+        rStatus,
+        item.PDF_Filename || item.file || '',
+        now, // Created_At
+        now  // Updated_At
       ]);
     }
     
@@ -135,7 +207,8 @@ function doPost(e) {
     
     return ContentService.createTextOutput(JSON.stringify({
       success: true,
-      insertedCount: rows.length
+      action: 'inserted',
+      count: rows.length
     })).setMimeType(ContentService.MimeType.JSON);
     
   } catch (err) {
@@ -143,6 +216,8 @@ function doPost(e) {
       success: false,
       error: err.toString()
     })).setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -166,7 +241,15 @@ function doGet(e) {
       var row = data[i];
       var obj = {};
       for (var j = 0; j < headers.length; j++) {
-        obj[headers[j]] = row[j];
+        var key = String(headers[j]).trim();
+        var val = row[j];
+        if (val instanceof Date) {
+          var y = val.getFullYear();
+          var m = String(val.getMonth() + 1).padStart(2, '0');
+          var d = String(val.getDate()).padStart(2, '0');
+          val = y + '-' + m + '-' + d;
+        }
+        obj[key] = val;
       }
       results.push(obj);
     }
