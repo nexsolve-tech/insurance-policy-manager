@@ -5,7 +5,7 @@
 
 // Application Constants & Deployment Mode
 const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwkfXp1qmZqANX7HccuoQUreLl_N1jha73jvetr9UI83y03Ia346g9q9-ncvQrayq3GPQ/exec';
-const IS_STANDALONE = window.location.hostname.includes('github.io') || window.location.protocol === 'file:' || !window.location.port;
+const IS_STANDALONE = window.location.hostname.includes('github.io') || window.location.hostname.includes('nexsolve.in') || window.location.protocol === 'file:' || !window.location.port;
 
 // Application State
 const state = {
