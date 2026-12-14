@@ -1111,7 +1111,20 @@ async function handleFilesUpload(fileList) {
           for (let pNum = 1; pNum <= pdf.numPages; pNum++) {
             const page = await pdf.getPage(pNum);
             const textContent = await page.getTextContent();
-            fullText += textContent.items.map(item => item.str).join(' ') + '\n';
+            let pageText = '';
+            let lastY = null;
+            for (const item of textContent.items) {
+              const y = item.transform ? item.transform[5] : null;
+              if (lastY !== null && y !== null && Math.abs(y - lastY) > 2) {
+                pageText += '\n';
+              } else if (pageText.length > 0 && !pageText.endsWith('\n') && !pageText.endsWith(' ')) {
+                pageText += ' ';
+              }
+              pageText += item.str;
+              if (item.hasEOL) pageText += '\n';
+              if (y !== null) lastY = y;
+            }
+            fullText += pageText + '\n';
           }
           const extracted = window.extractPolicyData(fullText, file.name);
           extracted.Policy_ID = `POL-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 1000)}`;

@@ -202,8 +202,9 @@ function extractTataAIG(txt, filename) {
                txt.match(/(GJ\s*[0-9]{1,2}\s*[A-Z]{1,3}\s*[0-9]{3,4})/i);
   res.vehicle_number = regM ? cleanRegNo(regM[1]) : getRegFromFilename(filename);
 
-  const vM = txt.match(/Make\s*\/\s*Model\s*\/\s*Variant\s*[:\t\n\s]+([A-Z0-9\/\s\.\-]+?)(?=\s*Mfg|\s*Date|\s*Fuel|\s*Body|\s*CC|\n|$)/i) ||
-             txt.match(/Make\/Model\s*:\s*([^\n]+)[\s\S]*?Variant\s*:\s*([^\n]+)/i);
+  const vM = txt.match(/3\.\s*Vehicle\s*Details\s*:\s*([A-Z0-9\/\s\.\-]+?)(?=\s*\/\s*(?:HATCH\s*BACK|SEDAN|SUV|MUV|COUPE|VAN|TWO\s*WHEELER|MOTORCYCLE|SCOOTER)|\s*4\.\s*Vehicle|\s*Vehicle\s*Type|\n|$)/i) ||
+             txt.match(/Make\s*\/\s*Model\s*\/\s*Variant\s*[:\t\n\s]+([A-Z0-9\/\s\.\-]+?)(?=\s*Mfg\.?\s*Year|\s*Date\s*of|\s*Fuel\s*Type|\s*Body\s*Type|\s*CC\/KW)/i) ||
+             txt.match(/Make\/Model\s*:\s*([A-Z0-9\/\s\.\-]+?)(?=\s*Fuel|\s*Variant|\s*Body|\s*CC|\s*Engine|\s*Chassis|\n)[\s\S]*?Variant\s*:\s*([A-Z0-9\/\s\.\-]+?)(?=\s*Fuel|\s*Body|\s*CC|\s*Engine|\s*Chassis|\s*Seating|\s*Mfg|\n)/i);
   if (vM) {
     if (vM[2]) res.vehicle = cleanText(vM[1]) + ' ' + cleanText(vM[2]);
     else res.vehicle = cleanText(vM[1]).replace(/\s*\/\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
@@ -379,6 +380,7 @@ function extractHDFCErgo(txt, filename) {
   if (issM) res.issue_date = parseDateStr(issM[1]);
 
   const nameM = txt.match(/Email\s*ID[^\n]*\n\s*([A-Z\s]{4,40})\n\s*Communication\s*Address/i) ||
+                txt.match(/Email\s*ID\s*:\s*[^\s]+\s+((?:MR|MRS|MS|SHRI|SMT)\.?\s+[A-Z\s]{3,35}?)\s+Communication\s*Address/i) ||
                 txt.match(/Insured\s*Name\s*([A-Z\s]{4,40})\s+Policy\s*Number/i) ||
                 txt.match(/Dear\s+([A-Z\s]{4,40}),/i);
   if (nameM) res.customer_name = cleanText(nameM[1]);
@@ -412,9 +414,9 @@ function extractHDFCErgo(txt, filename) {
     res.policy_end_date = parseDateStr(periodM[2]);
   }
 
-  const hpM = txt.match(/Hypothecated\s*with\s*([A-Z0-9\s\.\-]+?)(?:Special|Note|--|\n)/i);
+  const hpM = txt.match(/Hypothecated(?:\([^\)]*\))?\s*with\s*[:\s]*([A-Z0-9\s\.\-,]+?)(?:Special|Note|Default|--|\n|$)/i);
   if (hpM && hpM[1].trim().length > 1 && !hpM[1].includes('NA')) {
-    res.hp_bank = cleanText(hpM[1]);
+    res.hp_bank = cleanText(hpM[1]).replace(/,\s*Default$/i, '').replace(/,+$/, '').trim();
   } else {
     res.hp_bank = 'None';
   }
@@ -885,7 +887,7 @@ function extractUniversalFallback(txt, filename) {
 
   // 8. Vehicle Make / Model
   const makeModelM = txt.match(/(?:Vehicle\s*Make\s*\/\s*Model|Make\s*\/\s*Model|Make\s*&\s*Model|Vehicle\s*Model)\s*[:\s]*([A-Z0-9\/\-\s]+?)(?:Body|Seating|Fuel|Cubic|Chassis|Engine|Type|\n)/i) ||
-                     txt.match(/Make\s*:\s*([^\n]+)[\s\S]*?Model\s*:\s*([^\n]+)/i);
+                     txt.match(/Make\s*:\s*([A-Z0-9\s\.\-&]{2,30}?)(?=\s*Model|\s*Policy|\s*Fuel|\s*Body|\n)[\s\S]*?Model\s*:\s*([A-Z0-9\s\.\-\/]{2,40}?)(?=\s*Variant|\s*Fuel|\s*Body|\s*Period|\s*CC|\n|$)/i);
   if (makeModelM) {
     if (makeModelM[2]) res.vehicle = cleanText(makeModelM[1]) + ' ' + cleanText(makeModelM[2]);
     else res.vehicle = cleanText(makeModelM[1]);
@@ -909,8 +911,8 @@ function extractUniversalFallback(txt, filename) {
   if (netM) res.od_net_premium = parseCurrency(netM[1]);
 
   // 11. Hypothecation
-  const hpM = txt.match(/(?:Hypothecated\s*(?:With|To)|Hire\s*Purchase|Financier\s*Details|Lease\s*with)\s*[:\s]*([^\n\r]+)/i);
-  if (hpM && !hpM[1].includes('NA') && !hpM[1].includes('No') && hpM[1].trim().length > 2) {
+  const hpM = txt.match(/(?:Hypothecated\s*(?:With|To)|Hire\s*Purchase|Financier\s*Details|Lease\s*with)\s*[:\s]*([A-Z0-9\s\.\-,&]{3,45}?)(?=\s*Special|\s*Note|\s*Seating|\s*Zone|\s*CC|\s*Body|\s*NA|\s*None|\n|$)/i);
+  if (hpM && !/\b(?:NA|NO|NONE|NIL)\b/i.test(hpM[1]) && hpM[1].trim().length > 2) {
     res.hp_bank = cleanText(hpM[1]);
   } else {
     res.hp_bank = 'None';
@@ -957,12 +959,13 @@ function extractPolicyData(txt, filename) {
 
   // Ensure insurance_type is clean and concise (prevent paragraph overflow)
   let safeType = res.insurance_type || 'Motor Policy';
-  if (safeType.length > 35) {
+  if (safeType.length > 40) {
     if (/PACKAGE/i.test(safeType)) safeType = 'Package Policy';
     else if (/OWN\s*DAMAGE/i.test(safeType)) safeType = 'Standalone OD Policy';
     else if (/LIABILITY|THIRD\s*PARTY/i.test(safeType)) safeType = 'Liability Only Policy';
     else if (/COMMERCIAL/i.test(safeType)) safeType = 'Commercial Policy';
-    else safeType = safeType.substring(0, 32).trim() + '...';
+    else if (/COMPREHENSIVE/i.test(safeType)) safeType = 'Comprehensive Motor Policy';
+    else safeType = safeType.substring(0, 36).trim() + '...';
   }
   res.insurance_type = safeType;
 
@@ -1011,7 +1014,13 @@ function extractPolicyData(txt, filename) {
     }
   }
 
-  // 3. Recover Missing Vehicle Make / Model / Variant
+  // 3. Recover & Sanitize Vehicle Make / Model / Variant
+  if (res.vehicle) {
+    res.vehicle = cleanText(res.vehicle)
+      .replace(/\s*(?:Fuel\s*Type|Body\s*Type|Engine\s*Number|Chassis\s*(?:No|Number)|Seating\s*Capacity|Mfg\.?\s*Year|Date\s*of\s*Registration|CC\/KW)[\s\S]*$/i, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
   if (!res.vehicle || res.vehicle === 'N/A' || res.vehicle.length < 3 || /Make\s*Model/i.test(res.vehicle)) {
     const vM = txt.match(/Make\s*\/\s*Model\s*\/\s*Variant\s*[:\s]+([A-Z0-9\/\s\.\-]+?)(?=\s*Mfg|\s*Date|\s*Fuel|\s*Body|\s*CC|\s*Seating|\n|$)/i) ||
                txt.match(/\b(TATA\s*MOTORS|MARUTI\s*SUZUKI|HYUNDAI|HONDA|MAHINDRA|TOYOTA|KIA|BAJAJ|HERO|TVS|ROYAL\s*ENFIELD|YAMAHA|RENAULT|NISSAN|VOLKSWAGEN|SKODA|MG)\s*[\/A-Z0-9\s\.\-]+?(?=\s*Mfg|\s*Date|\s*Fuel|\s*Body|\s*CC|\s*Seating|\n|$)/i);
