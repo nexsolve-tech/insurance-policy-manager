@@ -1,6 +1,34 @@
 // Universal Insurance Policy Data Extractor
 // Dual environment support: Runs synchronously in Node.js and in any modern Web Browser
 
+const CLIENT_INSURERS = [
+  { name: 'ICICI Lombard General Insurance Company Limited', aliases: ['ICICI Lombard'], keywords: /ICICI\s*Lombard|icicilombard\.com/i },
+  { name: 'HDFC ERGO General Insurance Company Limited', aliases: ['HDFC ERGO'], keywords: /HDFC\s*ERGO|hdfcergo\.com/i },
+  { name: 'Go Digit General Insurance Ltd.', aliases: ['Go Digit General Insurance Company Limited', 'Go Digit'], keywords: /Go\s*Digit|Digit\s*(?:Private\s*Car|Two-Wheeler|General)|godigit\.com/i },
+  { name: 'Bajaj General Insurance Limited', aliases: ['Bajaj Allianz General Insurance Co. Ltd.', 'Bajaj Allianz'], keywords: /Bajaj\s*(?:General|Allianz)|bajajallianz\.co\.in|bajajgeneralinsurance\.com/i },
+  { name: 'Tata AIG General Insurance Company Limited', aliases: ['Tata AIG'], keywords: /TATA\s*AIG|Auto\s*Secure|tataaig\.com/i },
+  { name: 'Zurich Kotak General Insurance Company (India) Limited', aliases: ['Kotak Mahindra General Insurance', 'Zurich Kotak'], keywords: /Zurich\s*Kotak|Kotak\s*(?:Mahindra\s*)?General|zurichkotak\.com/i },
+  { name: 'Universal Sompo General Insurance Company Limited', aliases: ['Universal Sompo General Insurance Co. Ltd.', 'Universal Sompo'], keywords: /Universal\s*Sompo|universalsompo\.com|U66010MH2007PLC167676/i },
+  { name: 'Zuno General Insurance Limited', aliases: ['Edelweiss General Insurance', 'Zuno'], keywords: /Zuno\s*General|hizuno\.com|Edelweiss\s*General/i },
+  { name: 'Cholamandalam MS General Insurance Company Limited', aliases: ['Cholamandalam MS General Insurance Co. Ltd.', 'Chola MS'], keywords: /Cholamandalam\s*MS|Chola\s*MS|cholainsurance\.com|U66030TN2001PLC047977/i },
+  { name: 'Royal Sundaram General Insurance Company Limited', aliases: ['Royal Sundaram General Insurance Co. Limited', 'Royal Sundaram', 'Royal Sundram'], keywords: /Royal\s*Sund(?:aram|ram)|royalsundaram\.in|U67200TN2000PLC045611/i },
+  { name: 'United India Insurance Company Limited', aliases: ['United India'], keywords: /United\s*India\s*Insurance|uiic\.co\.in/i },
+  { name: 'National Insurance Company Limited', aliases: ['National Insurance'], keywords: /National\s*Insurance\s*Company|nationalinsurance\.nic\.co\.in|U10200WB1906GOI001713/i },
+  { name: 'Generali Central Insurance Company Limited', aliases: ['Future Generali India Insurance Co. Ltd.', 'Future Generali', 'Generali Central'], keywords: /Generali\s*Central|Future\s*Generali|generalicentralinsurance\.com|futuregenerali\.in|U66030MH2006PLC165287/i },
+  { name: 'Kiwi General Insurance Limited', aliases: ['Kiwi General Insurance', 'Kiwi'], keywords: /Kiwi\s*General\s*Insurance|kiwiinsurance\.com|U65120KA2024PLC194560/i },
+  { name: 'Shriram General Insurance Company Limited', aliases: ['Shriram General Insurance Co. Ltd.', 'Shriram', 'Shiram'], keywords: /Shri?ram\s*General\s*Insurance|shriramgi\.com|U66010RJ2006PLC029979/i }
+];
+
+const INDIAN_STATE_REG_REGEX = /\b((?:AP|AR|AS|BR|CG|CH|DD|DL|DN|GA|GJ|HP|HR|JH|JK|KA|KL|LA|LD|MH|ML|MN|MP|MZ|NL|OD|OR|PB|PY|RJ|SK|TN|TR|TS|UK|UP|WB)\s*[-]?\s*[0-9]{1,2}\s*[-]?\s*[A-Z]{1,3}\s*[-]?\s*[0-9]{3,4}|[0-9]{2}\s*BH\s*[0-9]{4}\s*[A-Z]{1,2})\b/i;
+
+function extractIndianRegNo(txt, filename) {
+  const labeled = txt.match(/(?:Vehicle\s*(?:Registration\s*)?No\.?|Registration\s*(?:No\.?|Number|Mark)|Regn\.?\s*No\.?)\s*[:\s]*([A-Z]{2}\s*[\-\s]*[0-9]{1,2}\s*[\-\s]*[A-Z]{1,3}\s*[\-\s]*[0-9]{3,4}|[0-9]{2}\s*BH\s*[0-9]{4}\s*[A-Z]{1,2})/i);
+  if (labeled) return cleanRegNo(labeled[1]);
+  const stateMatch = txt.match(INDIAN_STATE_REG_REGEX);
+  if (stateMatch) return cleanRegNo(stateMatch[1]);
+  return getRegFromFilename(filename);
+}
+
 function cleanText(txt) {
   if (!txt) return '';
   return txt.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
@@ -64,7 +92,8 @@ function parseCurrency(str) {
 
 function getRegFromFilename(filename) {
   if (!filename) return '';
-  const m = filename.match(/([A-Z]{2}\s*[\-\s]*[0-9]{1,2}\s*[\-\s]*[A-Z]{1,3}\s*[\-\s]*[0-9]{3,4})/i);
+  const m = filename.match(INDIAN_STATE_REG_REGEX) ||
+            filename.match(/([A-Z]{2}\s*[\-\s]*[0-9]{1,2}\s*[\-\s]*[A-Z]{1,3}\s*[\-\s]*[0-9]{3,4})/i);
   return m ? cleanRegNo(m[1]) : '';
 }
 
@@ -802,118 +831,125 @@ function extractKotak(txt, filename) {
 }
 
 // -----------------------------------------------------------------------------
-// 11. UNIVERSAL SEMANTIC FALLBACK (DYNAMIC FOR ANY NEW COMPANY)
+// SHARED MOTOR SCHEDULE PARSER (Powers New Insurer Modules & Universal Fallback)
 // -----------------------------------------------------------------------------
-function extractUniversalFallback(txt, filename) {
+function detectInsuranceType(txt) {
+  if (/Standalone\s*Own\s*Damage/i.test(txt)) return 'Standalone Own Damage Policy';
+  if (/Liability\s*Only|Act\s*Only|Third\s*Party\s*(?:Liability|Only)/i.test(txt) && !/Package\s*Policy/i.test(txt)) return 'Liability Only Policy';
+  if (/Commercial\s*Vehicle|Goods\s*Carrying|Passenger\s*Carrying/i.test(txt)) return 'Commercial Vehicle Package Policy';
+  if (/Two[\s\-]*Wheeler|Motorcycle|Scooter/i.test(txt) && /Package/i.test(txt)) return 'Two-Wheeler Package Policy';
+  if (/Private\s*Car\s*Package|Pvt\.?\s*Car\s*-\s*Package/i.test(txt)) return 'Private Car Package Policy';
+  if (/Bundled|1\+3|1\+5|Long\s*Term/i.test(txt)) return 'Bundled Motor Policy';
+  if (/Comprehensive/i.test(txt)) return 'Comprehensive Motor Policy';
+  if (/Package\s*Policy/i.test(txt)) return 'Package Policy';
+  if (/Endorsement/i.test(txt)) return 'Endorsement';
+  return 'Motor Insurance Policy';
+}
+
+function extractCommonMotorPolicy(txt, filename, companyNameOverride, extraOpts) {
+  const opts = extraOpts || {};
   const res = {
-    insurance_company: 'General Insurance Provider',
-    insurance_type: 'Motor Insurance Policy'
+    insurance_company: companyNameOverride || 'General Insurance Provider',
+    insurance_type: detectInsuranceType(txt)
   };
 
-  // 1. Detect Company
-  const knownCompanies = [
-    { k: /SBI\s*General/i, n: 'SBI General Insurance Company Limited' },
-    { k: /United\s*India/i, n: 'United India Insurance Company Limited' },
-    { k: /Oriental\s*Insurance/i, n: 'The Oriental Insurance Company Limited' },
-    { k: /National\s*Insurance/i, n: 'National Insurance Company Limited' },
-    { k: /New\s*India\s*Assurance/i, n: 'The New India Assurance Co. Ltd.' },
-    { k: /ICICI\s*Lombard/i, n: 'ICICI Lombard General Insurance Company Limited' },
-    { k: /Bajaj\s*(?:Allianz|General)/i, n: 'Bajaj Allianz General Insurance Co. Ltd.' },
-    { k: /HDFC\s*ERGO/i, n: 'HDFC ERGO General Insurance Company Limited' },
-    { k: /Tata\s*AIG/i, n: 'Tata AIG General Insurance Company Limited' },
-    { k: /Digit\s*General|Go\s*Digit/i, n: 'Go Digit General Insurance Ltd.' },
-    { k: /Zuno\s*General|Edelweiss/i, n: 'Zuno General Insurance Limited' },
-    { k: /Reliance\s*General/i, n: 'Reliance General Insurance Company Limited' },
-    { k: /Chola|Cholamandalam/i, n: 'Cholamandalam MS General Insurance Co. Ltd.' },
-    { k: /IFFCO\s*Tokio/i, n: 'IFFCO Tokio General Insurance Co. Ltd.' },
-    { k: /Future\s*Generali/i, n: 'Future Generali India Insurance Co. Ltd.' },
-    { k: /Universal\s*Sompo/i, n: 'Universal Sompo General Insurance Co. Ltd.' },
-    { k: /Shriram\s*General/i, n: 'Shriram General Insurance Co. Ltd.' },
-    { k: /Royal\s*Sundaram/i, n: 'Royal Sundaram General Insurance Co. Limited' },
-    { k: /Magma\s*HDI/i, n: 'Magma HDI General Insurance Co. Ltd.' },
-    { k: /Liberty\s*General/i, n: 'Liberty General Insurance Limited' },
-    { k: /Acko\s*General/i, n: 'Acko General Insurance Limited' },
-    { k: /Navi\s*General/i, n: 'Navi General Insurance Limited' },
-    { k: /Kotak\s*General|Zurich\s*Kotak/i, n: 'Zurich Kotak General Insurance Company (India) Limited' }
-  ];
-
-  for (const comp of knownCompanies) {
-    if (comp.k.test(txt)) {
-      res.insurance_company = comp.n;
-      break;
+  // 1. Detect Company if not overridden
+  if (!companyNameOverride) {
+    const extraKnown = [
+      ...CLIENT_INSURERS.map(c => ({ k: c.keywords, n: c.name })),
+      { k: /SBI\s*General|sbigeneral\.in/i, n: 'SBI General Insurance Company Limited' },
+      { k: /Oriental\s*Insurance|orientalinsurance\.co\.in/i, n: 'The Oriental Insurance Company Limited' },
+      { k: /New\s*India\s*Assurance/i, n: 'The New India Assurance Co. Ltd.' },
+      { k: /Reliance\s*General/i, n: 'Reliance General Insurance Company Limited' },
+      { k: /IFFCO\s*Tokio/i, n: 'IFFCO Tokio General Insurance Co. Ltd.' },
+      { k: /Magma\s*HDI/i, n: 'Magma HDI General Insurance Co. Ltd.' },
+      { k: /Liberty\s*General/i, n: 'Liberty General Insurance Limited' },
+      { k: /Acko\s*General/i, n: 'Acko General Insurance Limited' },
+      { k: /Navi\s*General/i, n: 'Navi General Insurance Limited' }
+    ];
+    for (const comp of extraKnown) {
+      if (comp.k.test(txt)) {
+        res.insurance_company = comp.n;
+        break;
+      }
+    }
+    if (res.insurance_company === 'General Insurance Provider') {
+      const compHeaderM = txt.match(/([A-Z\s]{4,50}(?:General\s*Insurance|Insurance\s*Company|Assurance\s*Co(?:\.|mpany)?)[A-Z\s\.\(\),]*)/i);
+      if (compHeaderM) res.insurance_company = cleanText(compHeaderM[1]);
     }
   }
-
-  // Dynamic Insurer Name detection if not in dictionary
-  if (res.insurance_company === 'General Insurance Provider') {
-    const compHeaderM = txt.match(/([A-Z\s]{4,50}(?:General\s*Insurance|Insurance\s*Company|Assurance\s*Co(?:\.|mpany)?)[A-Z\s\.\(\),]*)/i);
-    if (compHeaderM) {
-      res.insurance_company = cleanText(compHeaderM[1]);
-    }
-  }
-
-  // Insurance Type
-  const typeM = txt.match(/(?:Commercial\s*Vehicle[^\n]+|Private\s*Car\s*Package[^\n]+|Package\s*Policy|Liability\s*Only|Comprehensive\s*Motor[^\n]+|Two-Wheeler[^\n]+|Standalone\s*Own\s*Damage[^\n]+)/i);
-  if (typeM) res.insurance_type = cleanText(typeM[0]);
 
   // 2. Policy Number
-  const pNo = txt.match(/(?:Policy\s*(?:\/\s*Certificate)?\s*No\.?|Policy\s*Number|Certificate\s*No\.?)\s*[:\s]*([A-Z0-9\/\-_]{7,35})/i);
-  if (pNo) res.policy_number = pNo[1].trim();
-
-  // 3. Customer Name
-  const nameM = txt.match(/(?:Name\s*of\s*(?:the\s*)?Insured|Insured\s*Name|Proposer\s*Name|Customer\s*Name)\s*[:\s]+([A-Z\.\s]{4,45})(?:\n|Address|\+91|Contact)/i) ||
-                txt.match(/Dear\s*(?:Mr\.|Mrs\.|Ms\.)?\s*([A-Z\s]{4,45}),/i) ||
-                txt.match(/(?:Mr\.|Mrs\.|Shri|Smt\.)\s*([A-Z\s]{4,40})\n/i);
-  if (nameM) res.customer_name = cleanText(nameM[1]);
-
-  // 4. Mobile Number
-  const mobM = txt.match(/(?:Mobile|Contact|Phone|Tel)(?:\s*(?:No\.?|Number))?\s*[:\s]*(\+?91[\s\-]*)?([0-9xX\*]{10,12})/i) ||
-               txt.match(/\b([6-9][0-9]{9})\b/);
-  if (mobM) res.mobile_number = (mobM[2] || mobM[1]).trim();
-
-  // 5. Vehicle Reg
-  const regM = txt.match(/(?:Vehicle\s*No\.?|Registration\s*(?:No\.?|Number|Mark))\s*[:\s]*([A-Z]{2}\s*[\-\s]*[0-9]{1,2}\s*[\-\s]*[A-Z]{1,3}\s*[\-\s]*[0-9]{3,4})/i) ||
-               txt.match(/([A-Z]{2}\s*[0-9]{1,2}\s*[A-Z]{1,3}\s*[0-9]{3,4})/);
-  res.vehicle_number = regM ? cleanRegNo(regM[1]) : getRegFromFilename(filename);
-
-  // 6. 17-char VIN Chassis
-  const chM = txt.match(/\b([A-HJ-NPR-Z0-9]{17})\b/) ||
-              txt.match(/Chassis\s*(?:No\.?|Number)\s*[:\s]*([A-Z0-9]+)/i);
-  if (chM) res.chassis_number = chM[1].trim();
-
-  // 7. Engine
-  const egM = txt.match(/Engine\s*(?:No\.?|Number)\s*[:\s]*([A-Z0-9]+)/i);
-  if (egM) res.engine_number = egM[1].trim();
-
-  // 8. Vehicle Make / Model
-  const makeModelM = txt.match(/(?:Vehicle\s*Make\s*\/\s*Model|Make\s*\/\s*Model|Make\s*&\s*Model|Vehicle\s*Model)\s*[:\s]*([A-Z0-9\/\-\s]+?)(?:Body|Seating|Fuel|Cubic|Chassis|Engine|Type|\n)/i) ||
-                     txt.match(/Make\s*:\s*([A-Z0-9\s\.\-&]{2,30}?)(?=\s*Model|\s*Policy|\s*Fuel|\s*Body|\n)[\s\S]*?Model\s*:\s*([A-Z0-9\s\.\-\/]{2,40}?)(?=\s*Variant|\s*Fuel|\s*Body|\s*Period|\s*CC|\n|$)/i);
-  if (makeModelM) {
-    if (makeModelM[2]) res.vehicle = cleanText(makeModelM[1]) + ' ' + cleanText(makeModelM[2]);
-    else res.vehicle = cleanText(makeModelM[1]);
+  const pNo = (opts.policyRegex && txt.match(opts.policyRegex)) ||
+              txt.match(/(?:Policy\s*(?:\/\s*Certificate)?\s*(?:No\.?|Number)|Certificate\s*(?:No\.?|Number))\s*[:\s\-]*([A-Z0-9\/\-_]{7,35})/i);
+  if (pNo && pNo[1] && !/^(?:SCHEDULE|COPY|WORDING|TYPE|PERIOD|DATE)$/i.test(pNo[1])) {
+    res.policy_number = pNo[1].trim();
   }
 
-  // 9. Dates
-  const periodM = txt.match(/(?:Period\s*of\s*Insurance|valid\s*from)[\s\S]*?(?:From|between)?\s*[:\s]*([0-9]{1,2}[\/\-\.][0-9]{1,2}[\/\-\.][0-9]{2,4}|[A-Za-z]{3}\s*\d{1,2},?\s*\d{4}|\d{1,2}\s*[A-Za-z]{3},?\s*\d{4})[\s\S]*?(?:To|to|until)\s*[:\s]*(?:Midnight\s*of\s*)?([0-9]{1,2}[\/\-\.][0-9]{1,2}[\/\-\.][0-9]{2,4}|[A-Za-z]{3}\s*\d{1,2},?\s*\d{4}|\d{1,2}\s*[A-Za-z]{3},?\s*\d{4})/i);
+  // 3. Customer Name
+  const nameM = (opts.nameRegex && txt.match(opts.nameRegex)) ||
+                txt.match(/(?:Name\s*of\s*(?:the\s*)?Insured|Insured(?:\'s)?\s*Name|Proposer\s*Name|Policy\s*Holder\s*Name|Customer\s*Name|Payer\s*Name)\s*[:\s]+([A-Z\.\s]{3,50}?)(?=\s+\b(?:Address|Communication|GSTIN|Client|Policy|Contact|Mobile|Tel|Email|Period|Vehicle)\b|\s*\+91|\s*\(|\n|$)/i) ||
+                txt.match(/Dear\s*(?:Mr\.|Mrs\.|Ms\.|Shri|Smt\.)?\s*([A-Z\s\.]{3,45}?)(?=,|\n|$)/i) ||
+                txt.match(/(?:Mr\.|Mrs\.|Ms\.|Shri|Smt\.)\s+([A-Z\s]{3,40}?)(?=\s+\b(?:Address|GSTIN|Contact|Tel|Mobile)\b|\n|$)/i);
+  if (nameM) res.customer_name = cleanText(nameM[1]);
+
+  // 4. Mobile Number (Avoid 1800 toll-free / office support numbers)
+  const mobM = txt.match(/(?:Insured\s*)?(?:Mobile|Contact|Phone|Tel\.?)(?:\s*(?:No\.?|Number))?\s*[:\s]*(\+?91[\s\-]*)?([0-9xX\*]{10,12})/i);
+  if (mobM) {
+    const cand = (mobM[2] || mobM[1] || '').trim();
+    if (!/^1800|^0[0-9]{2,}/.test(cand)) res.mobile_number = cand;
+  }
+  if (!res.mobile_number) {
+    const fallbackMob = txt.match(/\b([6-9][0-9]{9})\b/);
+    if (fallbackMob) res.mobile_number = fallbackMob[1];
+  }
+
+  // 5. Vehicle Registration Number (All Indian States + BH Series)
+  res.vehicle_number = extractIndianRegNo(txt, filename);
+
+  // 6. Chassis Number (17-char VIN or labeled)
+  const chM = txt.match(/Chassis\s*(?:No\.?|Number)\s*[:\s\-]*([A-Z0-9]{10,18})/i) ||
+              txt.match(/\b(MAT[A-Z0-9]{14}|MA3[A-Z0-9]{14}|MAL[A-Z0-9]{14}|MAK[A-Z0-9]{14}|MA1[A-Z0-9]{14}|ME4[A-Z0-9]{14}|ME3[A-Z0-9]{14}|ME1[A-Z0-9]{14}|MD2[A-Z0-9]{14}|MBL[A-Z0-9]{14}|MBH[A-Z0-9]{14}|MC1[A-Z0-9]{14}|MZ7[A-Z0-9]{14}|[A-HJ-NPR-Z0-9]{17})\b/);
+  if (chM && !['NA', 'NONE', 'NULL'].includes(chM[1].toUpperCase())) res.chassis_number = chM[1].trim();
+
+  // 7. Engine Number
+  const egM = txt.match(/Engine\s*(?:No\.?|Number)(?:\s*\/\s*Motor\s*No[^\)]*\))?\s*[:\s\-]*([A-Z0-9]{6,18})/i);
+  if (egM && !['NA', 'RTO', 'NONE', 'NULL', 'LOCATION', 'ZONE', 'BATTERY', 'CAPACITY'].includes(egM[1].toUpperCase())) {
+    res.engine_number = egM[1].trim();
+  }
+
+  // 8. Vehicle Make / Model / Variant
+  const makeModelM = txt.match(/(?:Make\s*\/\s*Model\s*\/\s*Variant|Vehicle\s*Make\s*\/\s*Model|Make\s*\/\s*Model|Make\s*&\s*Model|Vehicle\s*Model)\s*[:\s]+([A-Z0-9\/\-\.\s\+&()]+?)(?=\s+\b(?:Body|Seating|Fuel|Cubic|CC|KW|Mfg|Year|Date|Chassis|Engine|Type|IDV)\b|\n|$)/i) ||
+                     txt.match(/Make\s*[:\s]+([A-Z0-9\s\.\-&]{2,30}?)(?=\s+\b(?:Model|Policy|Fuel|Body)\b|\n)[\s\S]*?Model\s*[:\s]+([A-Z0-9\s\.\-\/\+&()]{2,40}?)(?=\s+\b(?:Variant|Fuel|Body|Period|CC|Cubic|Mfg|Year|Seating)\b|\n|$)/i);
+  if (makeModelM) {
+    if (makeModelM[2]) res.vehicle = cleanText(makeModelM[1]) + ' ' + cleanText(makeModelM[2]);
+    else res.vehicle = cleanText(makeModelM[1]).replace(/\s*\/\s*/g, ' ');
+  }
+
+  // 9. Validity Dates & Issue Date
+  const dateToken = '([0-9]{1,2}[\\/\\-\\.][0-9]{1,2}[\\/\\-\\.][0-9]{2,4}|[A-Za-z]{3}\\s*\\d{1,2},?\\s*\\d{4}|\\d{1,2}\\s*[A-Za-z]{3},?\\s*\\d{2,4})';
+  const periodRegex = new RegExp(`(?:Period\\s*of\\s*Insurance|Own\\s*Damage\\s*Cover|Policy\\s*Period|Valid\\s*From)[\\s\\S]*?(?:From|between)?\\s*[:\\s]*${dateToken}[\\s\\S]*?(?:To|to|until|Valid\\s*Till)\\s*[:\\s]*(?:Midnight\\s*(?:of|on)\\s*)?${dateToken}`, 'i');
+  const periodM = txt.match(periodRegex) ||
+                  txt.match(/FROM\s*[:\s]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})[\s\S]*?TO\s*[:\s]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})/i);
   if (periodM) {
     res.policy_start_date = parseDateStr(periodM[1]);
     res.policy_end_date = parseDateStr(periodM[2]);
   }
 
-  const dtM = txt.match(/(?:Date\s*of\s*Issue|Policy\s*Issuance\s*Date|Issue\s*Date|Receipt\s*Date|Date)\s*[:\s]+([0-9A-Za-z\/\-\s]+)/i);
+  const dtM = txt.match(/(?:Date\s*of\s*Issue|Policy\s*Issuance\s*Date|Policy\s*Issued\s*On|Issue\s*Date|Receipt\s*Date)\s*[:\s]+([0-9A-Za-z\/\-\,\s']+?)(?=\s*(?:Policy|Time|Receipt|Place|\n|$))/i);
   if (dtM) res.issue_date = parseDateStr(dtM[1]);
 
-  // 10. Premium
-  const grossM = txt.match(/(?:Total\s*Premium|Gross\s*Premium|Final\s*Premium|Total\s*Amount\s*Payable|Policy\s*premium\s*including\s*Tax|Premium\s*Amount\s*\(Including\s*GST\))\s*(?:Payable\s*In\s*`?|Rs\.?|₹|:)?\s*([0-9,]+\.?\d*)/i);
+  // 10. Premiums
+  const grossM = txt.match(/(?:Total\s*Amount\s*Payable|Total\s*Premium\s*Payable|Final\s*Premium|Total\s*Policy\s*Premium|Total\s*Receivable|Policy\s*premium\s*including\s*Tax|Premium\s*Amount\s*\(Including\s*GST\)|Gross\s*Premium|Total\s*Premium)\s*(?:Payable\s*In\s*`?|Rs\.?|₹|:)?\s*([0-9,]+\.?\d*)/i);
   if (grossM) res.premium = parseCurrency(grossM[1]);
 
-  const netM = txt.match(/(?:Net\s*Premium|Total\s*Own\s*Damage\s*Premium|Total\s*Liability\s*Premium|Own\s*Damage\s*Premium)\s*(?:\(A\))?\s*(?:Rs\.?|₹|:)?\s*([0-9,]+\.?\d*)/i);
+  const netM = txt.match(/(?:Total\s*Own\s*Damage\s*Premium(?:\s*\(A\))?|Own\s*Damage\s*Premium|Basic\s*Own\s*Damage|Total\s*Package\s*Premium(?:\(A\+B\))?|Total\s*Liability\s*Premium|Net\s*Premium(?:\s*\(A\+B(?:\+C)?\))?)\s*(?:Rs\.?|₹|:)?\s*([0-9,]+\.?\d*)/i);
   if (netM) res.od_net_premium = parseCurrency(netM[1]);
 
   // 11. Hypothecation
-  const hpM = txt.match(/(?:Hypothecated\s*(?:With|To)|Hire\s*Purchase|Financier\s*Details|Lease\s*with)\s*[:\s]*([A-Z0-9\s\.\-,&]{3,45}?)(?=\s*Special|\s*Note|\s*Seating|\s*Zone|\s*CC|\s*Body|\s*NA|\s*None|\n|$)/i);
-  if (hpM && !/\b(?:NA|NO|NONE|NIL)\b/i.test(hpM[1]) && hpM[1].trim().length > 2) {
-    res.hp_bank = cleanText(hpM[1]);
+  const hpM = txt.match(/(?:Hypothecated\s*(?:With|To)|Hire\s*Purchase(?:\s*\/\s*Hypothecation(?:\s*\/\s*Lease)?)?(?:\s*with)?|Financier\s*Details|Lease\s*with)\s*[:\s]*([A-Z0-9\s\.\-,&]{3,45}?)(?=\s+\b(?:Special|Note|Default|Seating|Zone|CC|Body|Contract|NA|None|NIL)\b|\n|$)/i);
+  if (hpM && !/^\s*(?:NA|NO|NONE|NIL)\s*$/i.test(hpM[1]) && hpM[1].trim().length > 2) {
+    res.hp_bank = cleanText(hpM[1]).replace(/,+$/, '').trim();
   } else {
     res.hp_bank = 'None';
   }
@@ -922,39 +958,102 @@ function extractUniversalFallback(txt, filename) {
 }
 
 // -----------------------------------------------------------------------------
-// MASTER DISPATCHER
+// 11-17. DEDICATED CLIENT INSURER EXTRACTORS
 // -----------------------------------------------------------------------------
-function extractPolicyData(txt, filename) {
-  let res = {};
-  const head = txt.substring(0, 3000);
+function extractUniversalSompo(txt, filename) {
+  return extractCommonMotorPolicy(txt, filename, 'Universal Sompo General Insurance Company Limited', {
+    policyRegex: /Policy\s*(?:No\.?|Number)\s*[:\s]*([0-9]{4}\/[0-9]{6,10}\/[0-9]{2}\/[0-9]{3}|[A-Z0-9\/\-]{8,30})/i
+  });
+}
 
-  if (head.includes('BAJAJ GENERAL INSURANCE') || head.includes('Bajaj Allianz') || txt.includes('bajajallianz.co.in') || head.includes('bajajgeneralinsurance.com')) {
-    res = extractBajaj(txt, filename);
-  } else if (head.includes('SBI General') || head.includes('sbigeneral.in') || txt.includes('sbigeneral.in')) {
-    res = extractSBIGeneral(txt, filename);
-  } else if (head.includes('UNITED INDIA INSURANCE') || txt.includes('uiic.co.in')) {
-    res = extractUnitedIndia(txt, filename);
-  } else if (head.includes('The Oriental Insurance') || txt.includes('orientalinsurance.co.in')) {
-    res = extractOriental(txt, filename);
-  } else if (head.includes('Zurich Kotak') || head.includes('Kotak Mahindra') || txt.includes('zurichkotak.com')) {
-    res = extractKotak(txt, filename);
-  } else if (head.includes('ICICI Lombard') || txt.includes('icicilombard.com')) {
-    res = extractICICI(txt, filename);
-  } else if (head.includes('HDFC ERGO') || txt.includes('hdfcergo.com')) {
-    res = extractHDFCErgo(txt, filename);
-  } else if (head.includes('TATA AIG') || head.includes('Auto Secure') || txt.includes('tataaig.com') || filename.toLowerCase().includes('endorsement')) {
-    res = extractTataAIG(txt, filename);
-  } else if (head.includes('Zuno') || head.includes('hizuno.com') || txt.includes('hizuno.com')) {
-    res = extractZuno(txt, filename);
-  } else if (head.includes('Go Digit') || head.includes('Digit Private Car') || head.includes('Digit Two-Wheeler') || txt.includes('godigit.com')) {
-    res = extractDigit(txt, filename);
-  } else {
-    res = extractUniversalFallback(txt, filename);
+function extractCholaMS(txt, filename) {
+  return extractCommonMotorPolicy(txt, filename, 'Cholamandalam MS General Insurance Company Limited', {
+    policyRegex: /Policy\s*(?:No\.?|Number)\s*[:\s]*([0-9]{4}\/[0-9]{6,10}\/[0-9]{3}\/[0-9]{2}|[A-Z0-9\/\-]{8,30})/i
+  });
+}
+
+function extractRoyalSundaram(txt, filename) {
+  return extractCommonMotorPolicy(txt, filename, 'Royal Sundaram General Insurance Company Limited', {
+    policyRegex: /Policy\s*(?:No\.?|Number)\s*[:\s]*((?:VPC|VGC|VMC|VTP|VOD|MOP)[A-Z0-9\/\-]{6,25}|[A-Z0-9\/\-]{8,30})/i
+  });
+}
+
+function extractNationalInsurance(txt, filename) {
+  return extractCommonMotorPolicy(txt, filename, 'National Insurance Company Limited', {
+    policyRegex: /Policy\s*(?:No\.?|Number)\s*[:\s]*([0-9]{6,}[0-9A-Z\/\-]*|[A-Z0-9\/\-]{10,30})/i
+  });
+}
+
+function extractGeneraliCentral(txt, filename) {
+  return extractCommonMotorPolicy(txt, filename, 'Generali Central Insurance Company Limited', {
+    policyRegex: /Policy\s*(?:No\.?|Number)\s*[:\s]*([0-9]{4}\-[A-Z0-9\-]+|[A-Z0-9\/\-]{8,30})/i
+  });
+}
+
+function extractKiwi(txt, filename) {
+  return extractCommonMotorPolicy(txt, filename, 'Kiwi General Insurance Limited');
+}
+
+function extractShriram(txt, filename) {
+  return extractCommonMotorPolicy(txt, filename, 'Shriram General Insurance Company Limited', {
+    policyRegex: /Policy\s*(?:No\.?|Number)\s*[:\s]*([0-9]{6}\/[0-9]{2}\/[0-9]{2}\/[0-9]{5,10}|[A-Z0-9\/\-]{8,30})/i
+  });
+}
+
+function extractUniversalFallback(txt, filename) {
+  return extractCommonMotorPolicy(txt, filename, null);
+}
+
+// -----------------------------------------------------------------------------
+// MASTER DISPATCHER (ALL 15 CLIENT INSURERS + EXTRA PROVIDERS)
+// -----------------------------------------------------------------------------
+function matchInsurerRoute(text, includeDomainsOnly) {
+  const routes = [
+    { fn: extractBajaj, headerRe: /BAJAJ\s*GENERAL\s*INSURANCE|Bajaj\s*Allianz/i, domainRe: /bajajallianz\.co\.in|bajajgeneralinsurance\.com/i },
+    { fn: extractICICI, headerRe: /ICICI\s*Lombard/i, domainRe: /icicilombard\.com/i },
+    { fn: extractHDFCErgo, headerRe: /HDFC\s*ERGO/i, domainRe: /hdfcergo\.com/i },
+    { fn: extractTataAIG, headerRe: /TATA\s*AIG|Auto\s*Secure\s*-/i, domainRe: /tataaig\.com|IRDAN108/i },
+    { fn: extractDigit, headerRe: /Go\s*Digit|Digit\s*(?:Private\s*Car|Two-Wheeler)/i, domainRe: /godigit\.com|IRDAN158/i },
+    { fn: extractKotak, headerRe: /Zurich\s*Kotak|Kotak\s*(?:Mahindra\s*)?General/i, domainRe: /zurichkotak\.com/i },
+    { fn: extractUniversalSompo, headerRe: /Universal\s*Sompo/i, domainRe: /universalsompo\.com|U66010MH2007PLC167676/i },
+    { fn: extractZuno, headerRe: /Zuno\s*General|Edelweiss\s*General/i, domainRe: /hizuno\.com/i },
+    { fn: extractCholaMS, headerRe: /Cholamandalam\s*MS|Chola\s*MS/i, domainRe: /cholainsurance\.com|U66030TN2001PLC047977/i },
+    { fn: extractRoyalSundaram, headerRe: /Royal\s*Sund(?:aram|ram)/i, domainRe: /royalsundaram\.in|U67200TN2000PLC045611/i },
+    { fn: extractUnitedIndia, headerRe: /UNITED\s*INDIA\s*INSURANCE/i, domainRe: /uiic\.co\.in/i },
+    { fn: extractNationalInsurance, headerRe: /National\s*Insurance\s*Company/i, domainRe: /nationalinsurance\.nic\.co\.in|U10200WB1906GOI001713/i },
+    { fn: extractGeneraliCentral, headerRe: /Generali\s*Central|Future\s*Generali/i, domainRe: /generalicentralinsurance\.com|futuregenerali\.in|U66030MH2006PLC165287/i },
+    { fn: extractKiwi, headerRe: /Kiwi\s*General\s*Insurance/i, domainRe: /kiwiinsurance\.com|U65120KA2024PLC194560/i },
+    { fn: extractShriram, headerRe: /Shri?ram\s*General\s*Insurance/i, domainRe: /shriramgi\.com|U66010RJ2006PLC029979/i },
+    { fn: extractSBIGeneral, headerRe: /SBI\s*General/i, domainRe: /sbigeneral\.in/i },
+    { fn: extractOriental, headerRe: /The\s*Oriental\s*Insurance/i, domainRe: /orientalinsurance\.co\.in/i }
+  ];
+
+  for (const r of routes) {
+    if (includeDomainsOnly) {
+      if (r.domainRe.test(text)) return r.fn;
+    } else if (r.headerRe.test(text) || r.domainRe.test(text)) {
+      return r.fn;
+    }
   }
+  return null;
+}
 
-  // Ensure default vehicle number from filename if not extracted
+function extractPolicyData(txt, filename) {
+  const head = txt.substring(0, 3000);
+  // Pass 1: Match header/top of document first (avoids Previous Insurer footer collisions)
+  // Pass 2: Match official insurer domain/CIN anywhere in full document
+  // Pass 3: Match insurer name anywhere in document (excluding Previous Insurer lines)
+  const sanitizedTxt = txt.replace(/[^\n]*Previous\s*(?:Insurer|Policy)[^\n]*/gi, '');
+  const routeFn = matchInsurerRoute(head, false) ||
+                  matchInsurerRoute(txt, true) ||
+                  matchInsurerRoute(sanitizedTxt, false) ||
+                  extractUniversalFallback;
+
+  const res = routeFn(txt, filename);
+
+  // Ensure default vehicle number across all Indian states (or filename fallback)
   if (!res.vehicle_number || res.vehicle_number.length < 4) {
-    res.vehicle_number = getRegFromFilename(filename);
+    res.vehicle_number = extractIndianRegNo(txt, filename);
   }
 
   // Ensure insurance_type is clean and concise (prevent paragraph overflow)
@@ -969,47 +1068,37 @@ function extractPolicyData(txt, filename) {
   }
   res.insurance_type = safeType;
 
-      // =============================================================================
+  // =============================================================================
   // UNIVERSAL RECOVERY & ENHANCEMENT ENGINE (Guarantees >95% Accuracy on Any PDF)
   // =============================================================================
 
   // 0. Recover Company Name if Unknown / Generic
   if (!res.insurance_company || res.insurance_company === 'Unknown' || res.insurance_company === 'General Insurance Provider') {
-    if (/TATA\s*AIG|Auto\s*Secure|tataaig\.com/i.test(txt)) {
-      res.insurance_company = 'Tata AIG General Insurance Company Limited';
-    } else if (/ICICI\s*Lombard|icicilombard\.com/i.test(txt)) {
-      res.insurance_company = 'ICICI Lombard General Insurance Company Limited';
-    } else if (/HDFC\s*ERGO|hdfcergo\.com/i.test(txt)) {
-      res.insurance_company = 'HDFC ERGO General Insurance Company Limited';
-    } else if (/Go\s*Digit|godigit\.com/i.test(txt)) {
-      res.insurance_company = 'Go Digit General Insurance Ltd.';
-    } else if (/Bajaj\s*(?:Allianz|General)|bajajallianz\.com/i.test(txt)) {
-      res.insurance_company = 'Bajaj Allianz General Insurance Co. Ltd.';
-    } else if (/Zuno|hizuno\.com/i.test(txt)) {
-      res.insurance_company = 'Zuno General Insurance Limited';
-    } else if (/SBI\s*General|sbigeneral\.in/i.test(txt)) {
-      res.insurance_company = 'SBI General Insurance Company Limited';
-    } else if (/United\s*India|uiic\.co\.in/i.test(txt)) {
-      res.insurance_company = 'United India Insurance Company Limited';
-    } else if (/Oriental\s*Insurance|orientalinsurance\.co\.in/i.test(txt)) {
-      res.insurance_company = 'The Oriental Insurance Company Limited';
-    } else if (/Kotak|zurichkotak\.com/i.test(txt)) {
-      res.insurance_company = 'Zurich Kotak General Insurance Company (India) Limited';
+    for (const ci of CLIENT_INSURERS) {
+      if (ci.keywords.test(txt)) {
+        res.insurance_company = ci.name;
+        break;
+      }
+    }
+    if (!res.insurance_company || res.insurance_company === 'General Insurance Provider') {
+      if (/SBI\s*General|sbigeneral\.in/i.test(txt)) res.insurance_company = 'SBI General Insurance Company Limited';
+      else if (/Oriental\s*Insurance|orientalinsurance\.co\.in/i.test(txt)) res.insurance_company = 'The Oriental Insurance Company Limited';
+      else if (/Liberty\s*General/i.test(txt)) res.insurance_company = 'Liberty General Insurance Limited';
     }
   }
 
   // 1. Recover Missing / Invalid Chassis Number (VIN)
   if (!res.chassis_number || res.chassis_number === 'NA' || res.chassis_number.length < 10) {
-    const chM = txt.match(/Chassis\s*(?:No\.?|Number)?\s*[:\s-]*([A-Z0-9]{15,18})/i) ||
-                txt.match(/\b(MAT[A-Z0-9]{14}|MA3[A-Z0-9]{14}|MAL[A-Z0-9]{14}|MAK[A-Z0-9]{14}|MA1[A-Z0-9]{14}|ME4[A-Z0-9]{14}|MD2[A-Z0-9]{14}|MBL[A-Z0-9]{14}|MBH[A-Z0-9]{14}|[A-HJ-NPR-Z0-9]{17})\b/);
+    const chM = txt.match(/Chassis\s*(?:No\.?|Number)?\s*[:\s\-]*([A-Z0-9]{15,18})/i) ||
+                txt.match(/\b(MAT[A-Z0-9]{14}|MA3[A-Z0-9]{14}|MAL[A-Z0-9]{14}|MAK[A-Z0-9]{14}|MA1[A-Z0-9]{14}|ME4[A-Z0-9]{14}|ME3[A-Z0-9]{14}|ME1[A-Z0-9]{14}|MD2[A-Z0-9]{14}|MBL[A-Z0-9]{14}|MBH[A-Z0-9]{14}|MC1[A-Z0-9]{14}|MZ7[A-Z0-9]{14}|[A-HJ-NPR-Z0-9]{17})\b/);
     if (chM && chM[1] !== 'NA') res.chassis_number = chM[1].trim();
   }
 
   // 2. Recover Missing / Invalid Engine Number
-  if (!res.engine_number || ['NA', 'RTO', 'LOCATION', 'ZONE', 'NONE', 'NULL'].includes(String(res.engine_number).toUpperCase())) {
+  if (!res.engine_number || ['NA', 'RTO', 'LOCATION', 'ZONE', 'NONE', 'NULL', 'BATTERY', 'CAPACITY'].includes(String(res.engine_number).toUpperCase())) {
     const engM = txt.match(/Engine\s*Number\s*(?:\/\s*Motor\s*No[^\)]*\))?\s*[:\s]*([A-Z0-9]{6,18})/i) ||
-                 txt.match(/(?:Engine\s*(?:No\.?|Number)?|Motor\s*No\.?)\s*[:\s-]*([A-Z0-9]{6,18})/i);
-    if (engM && !['NA', 'RTO', 'LOCATION', 'ZONE', 'NONE'].includes(engM[1].toUpperCase())) {
+                 txt.match(/(?:Engine\s*(?:No\.?|Number)?|Motor\s*No\.?)\s*[:\s\-]*([A-Z0-9]{6,18})/i);
+    if (engM && !['NA', 'RTO', 'LOCATION', 'ZONE', 'NONE', 'BATTERY', 'CAPACITY'].includes(engM[1].toUpperCase())) {
       res.engine_number = engM[1].trim();
     }
   }
@@ -1017,13 +1106,13 @@ function extractPolicyData(txt, filename) {
   // 3. Recover & Sanitize Vehicle Make / Model / Variant
   if (res.vehicle) {
     res.vehicle = cleanText(res.vehicle)
-      .replace(/\s*(?:Fuel\s*Type|Body\s*Type|Engine\s*Number|Chassis\s*(?:No|Number)|Seating\s*Capacity|Mfg\.?\s*Year|Date\s*of\s*Registration|CC\/KW)[\s\S]*$/i, '')
+      .replace(/\s*(?:Fuel\s*Type|Body\s*Type|Engine\s*Number|Chassis\s*(?:No|Number)|Seating\s*Capacity|Mfg\.?\s*Year|Date\s*of\s*Registration|CC\/KW|Cubic\s*Capacity)[\s\S]*$/i, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
   }
   if (!res.vehicle || res.vehicle === 'N/A' || res.vehicle.length < 3 || /Make\s*Model/i.test(res.vehicle)) {
-    const vM = txt.match(/Make\s*\/\s*Model\s*\/\s*Variant\s*[:\s]+([A-Z0-9\/\s\.\-]+?)(?=\s*Mfg|\s*Date|\s*Fuel|\s*Body|\s*CC|\s*Seating|\n|$)/i) ||
-               txt.match(/\b(TATA\s*MOTORS|MARUTI\s*SUZUKI|HYUNDAI|HONDA|MAHINDRA|TOYOTA|KIA|BAJAJ|HERO|TVS|ROYAL\s*ENFIELD|YAMAHA|RENAULT|NISSAN|VOLKSWAGEN|SKODA|MG)\s*[\/A-Z0-9\s\.\-]+?(?=\s*Mfg|\s*Date|\s*Fuel|\s*Body|\s*CC|\s*Seating|\n|$)/i);
+    const vM = txt.match(/Make\s*\/\s*Model\s*\/\s*Variant\s*[:\s]+([A-Z0-9\/\s\.\-\+&()]+?)(?=\s+\b(?:Mfg|Date|Fuel|Body|CC|Cubic|Seating)\b|\n|$)/i) ||
+               txt.match(/\b(TATA\s*MOTORS|MARUTI\s*SUZUKI|HYUNDAI|HONDA|MAHINDRA|TOYOTA|KIA|BAJAJ|HERO|TVS|ROYAL\s*ENFIELD|YAMAHA|SUZUKI|RENAULT|NISSAN|VOLKSWAGEN|SKODA|MG|CITROEN|JEEP|BYD|ATHER|OLA|ASHOK\s*LEYLAND|EICHER|FORCE|ISUZU)\s*[\/A-Z0-9\s\.\-\+&()]+?(?=\s+\b(?:Mfg|Date|Fuel|Body|CC|Cubic|Seating)\b|\n|$)/i);
     if (vM) {
       res.vehicle = cleanText(vM[1] || vM[0]).replace(/\s*\/\s*/g, ' ').replace(/\s*(?:Make|Model|Variant)\s*/gi, '').replace(/\s{2,}/g, ' ').trim();
     }
@@ -1031,11 +1120,11 @@ function extractPolicyData(txt, filename) {
 
   // 4. Recover Missing Hypothecation Bank
   if (!res.hp_bank || res.hp_bank === 'None' || /^\//.test(res.hp_bank)) {
-    const hpM = txt.match(/(?:Hire\s*Purchase\s*\/\s*)?Hypothecation\s*(?:\/\s*Lease)?\s*(?:with)?\s*[:\s]+([A-Z\s]{3,35}?)(?=\s*Seating|\s*Zone|\s*CC|\s*Contract|\s*Body|\s*NA|\s*None|\n|$)/i) ||
-                txt.match(/\b(HDFC\s*BANK|ICICI\s*BANK|STATE\s*BANK\s*OF\s*INDIA|SBI|BANK\s*OF\s*BARODA|AXIS\s*BANK|KOTAK\s*MAHINDRA\s*BANK|PUNJAB\s*NATIONAL\s*BANK|CANARA\s*BANK|INDUSIND\s*BANK|UNION\s*BANK|KOGTA\s*FINANCIAL|CHOLAMANDALAM|TATA\s*CAPITAL|MAHINDRA\s*FINANCE|SUNDARAM\s*FINANCE|BAJAJ\s*FINANCE|SHRIRAM\s*FINANCE|HERO\s*FINCORP|TVS\s*CREDIT)\b/i);
+    const hpM = txt.match(/(?:Hire\s*Purchase\s*\/\s*)?Hypothecation\s*(?:\/\s*Lease)?\s*(?:with)?\s*[:\t ]+([A-Z0-9\.\-& ]{3,40}?)(?=\s+\b(?:Seating|Zone|CC|Contract|Body|NA|None|NIL)\b|\n|$)/i) ||
+                txt.match(/\b(HDFC\s*BANK|ICICI\s*BANK|STATE\s*BANK\s*OF\s*INDIA|SBI|BANK\s*OF\s*BARODA|AXIS\s*BANK|KOTAK\s*MAHINDRA\s*BANK|PUNJAB\s*NATIONAL\s*BANK|CANARA\s*BANK|INDUSIND\s*BANK|UNION\s*BANK|FEDERAL\s*BANK|IDFC\s*FIRST\s*BANK|YES\s*BANK|AU\s*SMALL\s*FINANCE\s*BANK|KOGTA\s*FINANCIAL|CHOLAMANDALAM|TATA\s*CAPITAL|MAHINDRA\s*FINANCE|SUNDARAM\s*FINANCE|BAJAJ\s*FINANCE|SHRIRAM\s*FINANCE|HERO\s*FINCORP|TVS\s*CREDIT|TOYOTA\s*FINANCIAL|POONAWALLA\s*FINCORP|L&T\s*FINANCE)\b/i);
     if (hpM) {
-      let b = (hpM[1] || hpM[0]).replace(/^[\/\s\-]*(?:Hire\s*Purchase|Hypothecation|Lease|with)[\s\-]*/i, '').trim();
-      if (!['NA', 'NONE'].includes(b.toUpperCase()) && b.length > 2) {
+      let b = cleanText(hpM[1] || hpM[0]).replace(/^[\/\s\-]*(?:Hire\s*Purchase|Hypothecation|Lease|with)[\s\-]*/i, '').trim();
+      if (!/^(?:NA|NONE|NIL|NO)\b/i.test(b) && !/\b(?:Seating|Zone|CC|Contract|Body|Capacity|Trailer)\b/i.test(b) && b.length > 2) {
         res.hp_bank = b;
       }
     }
@@ -1043,7 +1132,7 @@ function extractPolicyData(txt, filename) {
 
   // 5. Recover Missing Validity Dates
   if (!res.policy_start_date || !res.policy_end_date) {
-    const dPair = txt.match(/(?:Own\s*Damage\s*Cover|Period\s*of\s*Insurance)[\s\S]*?([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})\s*(?:\([^\)]*\))?\s*(?:to\s*|Valid\s*Till\s*)?([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})/i) ||
+    const dPair = txt.match(/(?:Own\s*Damage\s*Cover|Period\s*of\s*Insurance|Policy\s*Period)[\s\S]*?([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})\s*(?:\([^\)]*\))?\s*(?:to\s*|Valid\s*Till\s*)?([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})/i) ||
                   txt.match(/Valid\s*From\s*[:\s]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})[\s\S]*?Valid\s*Till\s*[:\s]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})/i) ||
                   txt.match(/FROM\s*[:\s]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})[\s\S]*?TO\s*[:\s]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4})/i);
     if (dPair) {
@@ -1102,8 +1191,10 @@ function extractPolicyData(txt, filename) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    extractPolicyData
+    extractPolicyData,
+    CLIENT_INSURERS
   };
 } else if (typeof window !== 'undefined') {
   window.extractPolicyData = extractPolicyData;
+  window.CLIENT_INSURERS = CLIENT_INSURERS;
 }

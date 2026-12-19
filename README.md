@@ -2,7 +2,7 @@
 
 A responsive, multi-device web application and extraction pipeline designed for vehicle insurance brokers and MIS teams. The system automatically ingests policy schedules from diverse insurance company PDFs into a structured database, tracks policy renewals through urgency buckets and date range filters, provides instant WhatsApp CRM messaging, and supports two-way live editing with Google Sheets.
 
-**Live Multi-Device Access (GitHub Pages)**: [https://nexsolve-tech.github.io/insurance-policy-manager/](https://nexsolve-tech.github.io/insurance-policy-manager/)  
+**Live Multi-Device Access**: [https://autosure.nexsolve.in/](https://autosure.nexsolve.in/)  
 *Accessible on any Mobile Phone, Tablet, Laptop, or Desktop PC with zero installation.*
 
 ---
@@ -10,7 +10,7 @@ A responsive, multi-device web application and extraction pipeline designed for 
 ## Key Features
 
 - **Multi-Insurer Intelligent PDF Ingestion**:
-  - Automatically identifies providers: **Go Digit, Tata AIG, ICICI Lombard, HDFC ERGO, Zuno (Edelweiss), Bajaj Allianz**, and new formats.
+  - Automatically identifies providers: **ICICI Lombard, HDFC ERGO, Go Digit, Bajaj General (Bajaj Allianz), Tata AIG, Zurich Kotak, Universal Sompo, Zuno, Cholamandalam MS, Royal Sundaram, United India, National Insurance, Generali Central (Future Generali), Kiwi General Insurance, Shriram General**, plus SBI General, Oriental, and universal fallback formats.
   - Extracts **15 core operational fields**:
     1. Date (Issue/Booking Date)
     2. Customer Name

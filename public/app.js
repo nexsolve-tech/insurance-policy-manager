@@ -330,7 +330,19 @@ function initEventListeners() {
 // -----------------------------------------------------------------------------
 // SEARCHABLE COMPANY DROPDOWN COMPONENT
 // -----------------------------------------------------------------------------
+function populateInsurerDatalist() {
+  const dl = document.getElementById('insurerCompanyList');
+  if (!dl || !Array.isArray(window.CLIENT_INSURERS)) return;
+  const names = new Set(window.CLIENT_INSURERS.map(c => c.name));
+  state.policies.forEach(p => {
+    const n = String(p.Insurance_Company || '').trim();
+    if (n) names.add(n);
+  });
+  dl.innerHTML = Array.from(names).map(n => `<option value="${escapeHtml(n)}">`).join('');
+}
+
 function initSearchableCompanyDropdown() {
+  populateInsurerDatalist();
   const container = document.getElementById('companyDropdownContainer');
   const btn = document.getElementById('companyDropdownBtn');
   const menu = document.getElementById('companyDropdownMenu');
@@ -375,9 +387,23 @@ function updateCompanyDropdownOptions() {
     }
   });
 
-  state.availableCompanies = Array.from(compMap.entries()).map(([name, count]) => ({ name, count }));
-  state.availableCompanies.sort((a, b) => b.count - a.count);
+  // Ensure all 15 configured client insurers appear in the dropdown even if count is 0
+  if (Array.isArray(window.CLIENT_INSURERS)) {
+    const existingNames = Array.from(compMap.keys());
+    window.CLIENT_INSURERS.forEach(ci => {
+      const alreadyPresent = existingNames.some(existing =>
+        existing.toLowerCase() === ci.name.toLowerCase() || (ci.keywords && ci.keywords.test(existing))
+      );
+      if (!alreadyPresent) {
+        compMap.set(ci.name, 0);
+      }
+    });
+  }
 
+  state.availableCompanies = Array.from(compMap.entries()).map(([name, count]) => ({ name, count }));
+  state.availableCompanies.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+  populateInsurerDatalist();
   filterCompanyList('');
 }
 
@@ -394,7 +420,15 @@ function filterCompanyList(query) {
     </button>
   `;
 
-  const filtered = state.availableCompanies.filter(c => c.name.toLowerCase().includes(query));
+  const filtered = state.availableCompanies.filter(c => {
+    if (!query) return true;
+    if (c.name.toLowerCase().includes(query)) return true;
+    if (Array.isArray(window.CLIENT_INSURERS)) {
+      const ci = window.CLIENT_INSURERS.find(item => item.name.toLowerCase() === c.name.toLowerCase() || (item.keywords && item.keywords.test(c.name)));
+      if (ci && ci.aliases.some(a => a.toLowerCase().includes(query))) return true;
+    }
+    return false;
+  });
 
   filtered.forEach(c => {
     const isSelected = state.companyFilter.toLowerCase() === c.name.toLowerCase();
@@ -536,7 +570,7 @@ function applyFilters() {
   state.filteredPolicies = state.policies.filter(p => {
     // 1. Text Search Filter (Safe String Checks)
     if (state.searchTerm) {
-      const q = state.searchTerm;
+      const q = state.searchTerm.replace(/shiram/g, 'shriram').replace(/sundram/g, 'sundaram');
       const match =
         String(p.Vehicle_Number || '').toLowerCase().includes(q) ||
         String(p.Policy_Number || '').toLowerCase().includes(q) ||
@@ -546,7 +580,8 @@ function applyFilters() {
         String(p.Chassis_Number || '').toLowerCase().includes(q) ||
         String(p.Engine_Number || '').toLowerCase().includes(q) ||
         String(p.HP_Bank || '').toLowerCase().includes(q) ||
-        String(p.Insurance_Company || '').toLowerCase().includes(q);
+        String(p.Insurance_Company || '').toLowerCase().includes(q) ||
+        String(p.Insurance_Company || '').toLowerCase().includes(state.searchTerm);
       if (!match) return false;
     }
 
